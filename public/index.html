@@ -6,9 +6,11 @@
   <title>Шинэ жил 2027 — Shine UE School</title>
   <meta name="description" content="Shine UE School-ийн 2027 оны шинэ жилийн ханхүү, гүнжийг сонгох санал хураалт.">
   <link rel="icon" href="/img/logo.webp">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Yeseva+One&family=Lora:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="preload" href="/fonts/yeseva-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/yeseva-cyrillic-ext.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/lora-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/lora-cyrillic-ext.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/fonts/fonts.css">
   <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
@@ -42,6 +44,7 @@
   <dialog class="dialog" id="confirm">
     <form method="dialog" class="dialog-body">
       <h3>Саналаа баталгаажуулах уу?</h3>
+      <p id="confirm-me" hidden></p>
       <p>Санал нэг л удаа өгөх ба дараа нь өөрчлөх боломжгүй.</p>
       <div class="pair">
         <div><small>Ханхүү</small><strong id="confirm-prince"></strong></div>

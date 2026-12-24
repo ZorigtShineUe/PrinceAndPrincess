@@ -1,7 +1,8 @@
 // Проектор дээрх тодруулах дэлгэц — баярын дарааллаар гурван хэсэгтэй:
 //   1. санал хураалт (мод, санал өгсөн хүний тоо, тоолуур)
-//   2. азтан сугалах хүрд (lucky.js) — санал хураалт хаагдаж, зочдын жагсаалт байвал
-//   3. тодруулга — админ тодруулахад 3-2-1 тоолоод ханхүү, дараа нь гүнжийг титэмтэй нь гаргана.
+//   2. тодруулга — тоолуур дуусахад (эсвэл админ тодруулахад) ханхүү, дараа нь гүнжийг титэмтэй нь гаргана
+//   3. азтан сугалааны машин (lucky.js) — админ «Азтан сугалаа» дарахад
+// Нээлтийн болон тоололтын бичлэг (film.js) аль ч үед эдгээрийн дээгүүр тоглоно.
 (function () {
   const { api, candidateEl, markChosen } = Shine;
   const $ = (s) => document.querySelector(s);
@@ -25,14 +26,17 @@
   let shown = null; // одоо харагдаж буй төлөв: 'wait' | 'lucky' | 'final'
   let playing = false;
 
-  ShineLucky.init({ confetti, fireworks, onNext: () => poll() });
+  ShineLucky.init({ confetti, fireworks });
+  let hasGuests = false;
 
   async function poll() {
+    const asked = Date.now();
     try {
-      const s = await api('/api/status');
+      const s = await api('/api/status?screen');
+      ShineScreen.online();
+      ShineFilm.sync(s.film, s.now, asked);
+      hasGuests = s.hasGuests;
       $('#count').textContent = s.totalVoters;
-      // тоолуур дуусахад шууд тодрохгүй, хүрд эргэх бол
-      $('#big-timer span').textContent = s.luckyNext ? 'Санал хураалт дуусах хүртэл' : 'Ялагч тодрох хүртэл';
       const note = $('#round-note');
       note.hidden = s.round.n < 2;
       if (s.round.n > 1) {
@@ -44,9 +48,12 @@
       tickTimer();
       if (playing) return;
       // тоолуураар шууд тодорсон бол тоолуур өөрөө 0 хүрсэн тул 3-2-1-ийг алгасна
-      if (s.revealed && shown !== 'final') await showWinners(shown != null, shown === 'wait' && timerWasRunning);
-      else if (!s.revealed && s.luckyStage && shown !== 'lucky') showLucky(shown != null);
-      else if (!s.revealed && !s.luckyStage && shown !== 'wait') showWait();
+      if (s.luckyStage) {
+        if (shown !== 'lucky') showLucky(shown != null);
+      } else if (s.revealed) {
+        // сугалаанаас буцаж ирэхэд ялагчдыг дахин тоолохгүй, шууд харуулна
+        if (shown !== 'final') await showWinners(shown === 'wait', timerWasRunning);
+      } else if (shown !== 'wait') showWait();
     } catch { /* дахин оролдоно */ }
   }
 
@@ -71,6 +78,7 @@
 
   function showWait() {
     shown = 'wait';
+    $('#to-lucky').hidden = true;
     fireworks.stop();
     ShineLucky.leave();
     gsap.to('#final', { autoAlpha: 0, duration: 0.5 });
@@ -78,10 +86,12 @@
     tickTimer();
   }
 
-  // Санал хураалт хаагдлаа → хөшиг хаагдаж, нээгдэхэд тайзан дээр азтан сугалах хүрд
+  // Тодруулгын дараа: хөшиг хаагдаж, нээгдэхэд тайзан дээр азтан сугалааны машин
   function showLucky(dramatic) {
     playing = true;
     shown = 'lucky';
+    ShineScreen.dismiss();
+    $('#to-lucky').hidden = true;
     fireworks.stop();
     tickTimer();
     const tl = gsap.timeline({ onComplete: () => { playing = false; } });
@@ -107,11 +117,18 @@
       return;
     }
     shown = 'final';
+    ShineScreen.dismiss();
 
     const sides = {};
     for (const role of ['prince', 'princess']) {
       const box = document.querySelector(`[data-side="${role}"] .people`);
       box.innerHTML = '';
+      // санал тэнцсэн бүх хүн дэлгэцэд багтана: олон бол хэд хэдэн мөрөөр, жижгэрнэ (--k — хэмжээ)
+      const n = w[role].length;
+      const rows = n < 4 ? 1 : n < 7 ? 2 : n < 13 ? 3 : Math.ceil(Math.sqrt(n / 1.3));
+      box.style.setProperty('--cols', Math.ceil(n / rows) || 1);
+      box.style.setProperty('--k', rows === 1 ? [1, 1, 0.9, 0.68][n] : [0.5, 0.32][rows - 2] || 0.88 / rows);
+      box.classList.toggle('dense', rows > 2);
       sides[role] = w[role].map((c) => {
         const node = candidateEl(c, { votes: c.votes });
         box.appendChild(node);
@@ -122,8 +139,16 @@
     const tied = [w.tie.prince && 'Ханхүүгийн', w.tie.princess && 'Гүнжийн'].filter(Boolean);
     $('#tie-note').textContent = tied.length ? `${tied.join(', ')} санал тэнцсэн тул дахин санал хураана` : '';
     gsap.set('#tie-note', { autoAlpha: 0 });
+    // дэлгэц намхан, тэнхимийн нэр хоёр мөр болсон ч доод ирмэгээс гарахгүй: багтах хүртэл нь жижгэрүүлнэ
+    const people = [...document.querySelectorAll('#final .people')];
+    const tooTall = () => innerWidth > 760 && $('#final .duo').getBoundingClientRect().bottom > innerHeight * 0.97;
+    for (let i = 0; i < 12 && tooTall(); i++) people.forEach((p) => p.style.setProperty('--k', p.style.getPropertyValue('--k') * 0.93));
 
-    const tl = gsap.timeline({ onComplete: () => { playing = false; } });
+    const tl = gsap.timeline({ onComplete: () => {
+      playing = false;
+      // дараагийн алхам: азтан сугалаа (санал тэнцсэн бол эхлээд дахин санал хураана)
+      $('#to-lucky').hidden = !adminKey || !hasGuests || tied.length > 0;
+    } });
 
     if (dramatic && !reduce) {
       // хөшиг хаагдаж, хилэн дээр 3-2-1 гараад, хөшиг нээгдэхэд ялагчид тайзан дээр байна
@@ -166,16 +191,36 @@
   }
 
   // админ энэ компьютер дээр нэвтэрсэн бол проектороос шууд тоолуур эхлүүлж болно
+  let armed = 0; // санамсаргүй нэг даралтаар тоолуур эхлэхгүй (confirm нь бүтэн дэлгэцээс гаргадаг)
   $('#reveal-btn').addEventListener('click', async () => {
+    if (Date.now() - armed > 5000) {
+      armed = Date.now();
+      return ShineScreen.say('Тоолуур эхлүүлэх бол дахин нэг дарна уу');
+    }
+    armed = 0;
     try {
       await api('/api/admin/countdown', { method: 'POST', headers: { 'x-admin-key': adminKey } });
       poll();
     } catch (err) {
-      alert(err.message);
+      ShineScreen.say(err.message);
+    }
+  });
+
+  $('#to-lucky').addEventListener('click', async () => {
+    $('#to-lucky').hidden = true;
+    try {
+      await api('/api/admin/lucky-stage', { method: 'POST', headers: { 'x-admin-key': adminKey }, body: { open: true } });
+      poll();
+    } catch (err) {
+      $('#to-lucky').hidden = false;
+      ShineScreen.say(err.message);
     }
   });
 
   gsap.set('#final', { autoAlpha: 0 });
-  poll();
-  setInterval(poll, 2500);
+  // секунд тутам: админ товч дармагц дэлгэц хариулна. Сул сүлжээнд хүсэлтүүд давхарлахгүй.
+  (async function loop() {
+    await poll();
+    setTimeout(loop, 1000);
+  })();
 })();

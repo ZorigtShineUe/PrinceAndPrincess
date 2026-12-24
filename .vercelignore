@@ -1,0 +1,12 @@
+# Vercel руу илгээхгүй зүйлс. Энэ файл байвал .gitignore-ийг харгалздаггүй тул public/video илгээгдэнэ.
+# Санал, зочдын жагсаалт бүхий data/ хэзээ ч илгээгдэх ёсгүй.
+data
+node_modules
+.git
+.claude
+.agents
+.env*
+*.log
+start.bat
+skills-lock.json
+public/vendor

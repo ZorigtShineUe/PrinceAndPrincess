@@ -1,19 +1,14 @@
-// Тодруулах дэлгэцийн (reveal.html) хоёр дахь хэсэг — санал хураалтын дараа, ханхүү гүнжийг
-// тодруулахын өмнө эргэх азтан сугалах хүрд: Щелкунчикийн бөмбөр шиг хүрд, хоёр талд нь гацуур мод, бөмбөрчин.
-// Хоёр шаттай: эхлээд ширээ (бүх ширээ ижил өргөнтэй хэсэг), дараа нь тэр
-// ширээний нэрс. Азтаныг сервер сонгосон байх ба хүрд түүн дээр зогсоно. Азтан утсаа
-// холбосон бол яг тэр мөчид утсанд нь алтан тасалбар гарна. reveal.js ShineLucky.enter/leave-ээр удирдана.
+// Тодруулах дэлгэцийн (reveal.html) сүүлийн хэсэг — ханхүү, гүнж тодорсны дараах
+// азтан сугалаа: театрын тайз шиг сугалааны машин (slot machine), хоёр талд нь гацуур мод, бөмбөрчин.
+// Бариул татагдахад нэрсийн хүрдэвч эргэж, азтан дээр зогсоно. Азтаныг сервер сонгосон байх ба
+// машин зөвхөн түүнийг харуулна. Азтан утсаа холбосон бол яг тэр мөчид утсанд нь алтан тасалбар
+// гарна. reveal.js ShineLucky.enter/leave-ээр удирдана.
 (function () {
   const { api } = Shine;
   const $ = (s) => document.querySelector(s);
   const NS = 'http://www.w3.org/2000/svg';
   const adminKey = localStorage.getItem('shine2027-admin');
-  const SLICE_R = 95;
-  const BULBS = 32;
-  // хилэн улаан, зааны ясан цагаан, маргад ногоон — чихэр саваа шиг ээлжилнэ
-  const CRIMSON = '#b51f36', IVORY = '#f7ecd8', EMERALD = '#1d6b4c', GOLD = '#e2b955';
-  const SLICE_COLORS = [CRIMSON, IVORY, EMERALD, IVORY];
-  const INK = { [CRIMSON]: IVORY, [IVORY]: '#7d1121', [EMERALD]: IVORY, [GOLD]: '#4a0711' };
+  const CRIMSON = '#b51f36', IVORY = '#f7ecd8', GOLD = '#e2b955';
 
   // цас, хөшиг, confetti, салютыг тодруулах дэлгэц (reveal.js) эзэмшинэ — init-ээр дамжуулна
   let confetti = null;
@@ -30,7 +25,7 @@
     return [Math.cos(a) * r, Math.sin(a) * r];
   };
 
-  // ---------- хүрдний хоёр талын зураг: хавтгай геометр хэлбэр, налуу өнгө, ширхэгтэй бүтэц ----------
+  // ---------- машины хоёр талын зураг: хавтгай геометр хэлбэр, налуу өнгө, ширхэгтэй бүтэц ----------
   // Ширхэгтэй бүтэц (grain): дүрсийн дээр жижиг бараан цэгүүд нэмнэ
   const grain = (id) => `<filter id="${id}" x="0" y="0" width="100%" height="100%">
       <feTurbulence type="fractalNoise" baseFrequency="1.2" numOctaves="2" seed="7" result="n"/>
@@ -175,37 +170,20 @@
     gsap.to(tree.querySelector('.halo'), { scale: 1.25, opacity: 0.6, duration: 1.6, yoyo: true, repeat: -1, ease: 'sine.inOut' });
   }
 
-  // ---------- хүрдний хөдлөхгүй хэсэг: алтан утас, гэрэл, дэгээ ----------
-  const spinner = $('#spinner');
-  const pointer = $('#pointer');
-  gsap.set(spinner, { svgOrigin: '0 0' });
-  gsap.set(pointer, { svgOrigin: '0 -117' });
-
-  const cord = [];
-  for (let j = 0; j <= BULBS * 2; j++) cord.push(polar((j * 180) / BULBS, j % 2 ? 109 : 99).map((v) => v.toFixed(2)).join(','));
-  $('#cord').setAttribute('points', cord.join(' '));
+  // ---------- машины гэрэл ----------
+  // Гэрлүүд дээд нуман чимэглэл, цонхны хүрээг дагаж жигд зайтай байрлана
   const bulbs = [];
-  for (let j = 0; j < BULBS; j++) {
-    const [x, y] = polar((j * 360) / BULBS, 105);
-    const b = el('circle', { cx: x.toFixed(2), cy: y.toFixed(2), r: 3, fill: '#fff1c2', filter: 'url(#glow)' });
-    $('#bulbs').appendChild(b);
-    bulbs.push(b);
-  }
-  // Дэгээнүүд хэсгүүдийг дагана: хэсэг бүрийн хил дээр нэг (хоёр хөрш хэсгийн яг дунд),
-  // дотор нь жигд хоёр — бүх хэсэг ижил тооны дэгээтэй. Хэсэг олон бол зөвхөн хил дээр.
-  let pegStep = 360 / 24;
-  function buildPegs(n) {
-    const per = n <= 16 ? 3 : 1;
-    const count = n * per;
-    pegStep = 360 / count;
-    const g = $('#pegs');
-    g.innerHTML = '';
-    for (let j = 0; j < count; j++) {
-      const [x, y] = polar(j * pegStep, 91);
-      const edge = j % per === 0;
-      g.appendChild(el('circle', { cx: x.toFixed(2), cy: y.toFixed(2), r: edge ? 2.3 : 1.7, fill: GOLD, stroke: '#7d1121', 'stroke-width': 0.6 }));
+  function placeBulbs(path, count, closed) {
+    const len = path.getTotalLength();
+    for (let i = 0; i < count; i++) {
+      const p = path.getPointAtLength((len * i) / (closed ? count : count - 1));
+      const b = el('circle', { cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: 3.2, fill: '#fff1c2' });
+      $('#bulbs').appendChild(b);
+      bulbs.push(b);
     }
   }
+  placeBulbs($('#bulb-arch'), 25, false);
+  placeBulbs($('#bulb-frame'), 48, true);
 
   // гэрлүүд ээлжлэн асна: зогсонги үед удаан, эргэх үед хурдан
   let chaseCall = null;
@@ -222,76 +200,208 @@
     step();
   }
 
-  // ---------- хүрдний хэсгүүд ----------
-  // items = [{ key, label }]. Бүх хэсэг ижил өргөнтэй, хэсэг бүр [a0, a1] градус (0° = дээд тал, цагийн зүүний дагуу).
-  let slices = [];
-  let rot = 0;
-  let wheelSig = '';
-
-  function arc(a0, a1, r) {
-    if (a1 - a0 >= 359.99) return `M0 ${-r}A${r} ${r} 0 1 1 0 ${r}A${r} ${r} 0 1 1 0 ${-r}Z`;
-    const [x0, y0] = polar(a0, r), [x1, y1] = polar(a1, r);
-    return `M0 0L${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}Z`;
+  // ---------- бариул ----------
+  // Урдаас харсан бариул: бөмбөлөг доошоо татагдахдаа үзэгч рүү ойртож томорно, тавихад савлаж буцна
+  const LEVER_UP = 118, LEVER_DOWN = 322, LEVER_PIVOT = 226;
+  const lever = { y: LEVER_UP };
+  function drawLever() {
+    const near = 1 - Math.min(1, Math.abs(lever.y - LEVER_PIVOT) / (LEVER_PIVOT - LEVER_UP));
+    $('#lever-arm').setAttribute('y2', lever.y.toFixed(1));
+    $('#lever-ball').setAttribute('transform', `translate(534 ${lever.y.toFixed(1)}) scale(${(1 + near * 0.28).toFixed(3)})`);
+  }
+  drawLever();
+  let leverTl = null;
+  function pullLever() {
+    if (reduce) return;
+    if (leverTl) leverTl.kill();
+    leverTl = gsap.timeline({ onUpdate: drawLever })
+      .to(lever, { y: LEVER_DOWN, duration: 0.4, ease: 'power2.in' })
+      .to(lever, { y: LEVER_UP, duration: 1.3, ease: 'elastic.out(1, 0.45)' }, '+=0.12');
   }
 
-  // kind: 'table' — дугаар хэсгийн голд хөндлөн; 'name' — нэр радиусын дагуу
-  function buildWheel(items, kind) {
-    wheelSig = kind + JSON.stringify(items);
-    const g = $('#slices');
-    const lg = $('#labels');
-    g.innerHTML = '';
-    lg.innerHTML = '';
-    slices = [];
-    const empty = !items.length;
-    if (empty) items = Array.from({ length: 12 }, (_, i) => ({ key: i, label: '' }));
-    const n = items.length;
-    buildPegs(n);
-    let a = 0;
-    items.forEach((it, i) => {
-      const a0 = a, a1 = a + 360 / n;
-      a = a1;
-      // хэсгийн тоо 4-т хуваахад 1 үлдвэл эхний, сүүлийн хэсэг хоёулаа улаан болох тул сүүлийнхийг алтлана
-      const color = n % 4 === 1 && i === n - 1 && n > 1 ? GOLD : SLICE_COLORS[i % 4];
-      const path = el('path', { d: arc(a0, a1, SLICE_R), fill: color, stroke: GOLD, 'stroke-width': n > 24 ? 0.4 : 0.8 });
-      g.appendChild(path);
-      slices.push({ ...it, a0, a1, path });
-      if (it.label) lg.appendChild(label(it.label, (a0 + a1) / 2, a1 - a0, kind, INK[color]));
+  // ---------- хүрдэвч ----------
+  // Хүрдэвч бол цилиндр: нүд бүр гадаргуу дээр STEP өнцгөөр байрлана. pos — цонхны голд буй нүдний
+  // дугаар (бутархай), өсөхөд нүднүүд дээрээс доош урсана. Хөдөлгөөн бүр цагаас тооцогдох тул
+  // кадр алдсан ч серверийн заасан мөчид яг зогсоно.
+  const STEP = 0.735;
+  // нүднүүдийн ирмэг цилиндр дээр яг залгана: төв ба өндрийг ирмэгүүдийн проекцоос бодно
+  const MOVE = Math.cos(STEP / 2) / STEP, FLAT = (2 * Math.sin(STEP / 2)) / STEP;
+  const CELLS = 7;
+  const CRUISE = 13; // нүд/секунд
+  const KICK = -3; // эхлэхдээ бага зэрэг дээшээ ухарна
+  const DRIFT = 0.35; // зогсонги үеийн аажуу урсгал
+  const OVER = 0.14, SETTLE = 0.35; // зогсохдоо бага зэрэг давж, буцаж тогтоно
+
+  const measure = document.createElement('canvas').getContext('2d');
+  // үсгийн хэмжээ: цонхны өндөр ба өргөн хоёуланд нь багтана — урт нэр жижгэрнэ, тасдахгүй
+  function fitSize(item) {
+    measure.font = "100px 'Yeseva One', 'Times New Roman', serif";
+    const ratio = Math.max(0.5, measure.measureText(item.label).width / 100);
+    return `min(${item.abbr ? 20 : 24}cqh, ${(92 / ratio).toFixed(2)}cqw)`;
+  }
+
+  function makeReel(node, blur) {
+    const strip = node.querySelector('.strip');
+    const cells = Array.from({ length: CELLS }, () => {
+      const c = document.createElement('div');
+      c.className = 'cell';
+      c.innerHTML = '<span class="who"></span><span class="abbr"></span>';
+      strip.appendChild(c);
+      return { node: c, who: c.firstChild, abbr: c.lastChild, item: null };
     });
-    gsap.set(slices.map((s) => s.path), { opacity: empty ? 0.35 : 1 });
-    gsap.set('#win-slice', { opacity: 0 });
+    const r = {
+      node, cells, items: [{ key: '', label: '★' }], offset: 0, pos: 0, v: 0, mode: 'still', stop: null, blurred: 0,
+      at(i) {
+        const n = r.items.length;
+        return r.items[(((i + r.offset) % n) + n) % n];
+      },
+      setItems(items) {
+        r.items = items.length ? items : [{ key: '', label: '★' }];
+      },
+      render() {
+        const base = Math.round(r.pos);
+        for (let k = -3; k <= 3; k++) {
+          const i = base + k;
+          const cell = cells[((i % CELLS) + CELLS) % CELLS];
+          const ang = (i - r.pos) * STEP;
+          const item = r.at(i);
+          if (cell.item !== item) {
+            cell.item = item;
+            cell.who.textContent = item.label;
+            cell.who.style.fontSize = fitSize(item);
+            cell.abbr.textContent = item.abbr || '';
+            // нүд бүхэлдээ тэнхимийнхээ өнгөтэй; тэнхимгүй зочных зааны ясан өнгөтэй хэвээр
+            cell.node.style.backgroundColor = item.color || '';
+            cell.node.style.color = item.color ? Shine.inkOn(item.color) : '';
+          }
+          const hidden = Math.abs(ang) > 1.45;
+          cell.node.style.visibility = hidden ? 'hidden' : 'inherit';
+          // нүдний өндөр = R × STEP тул R нь өндрийн 1/STEP дахин
+          if (!hidden) cell.node.style.transform = `translateY(${(-Math.sin(ang) * MOVE * 100).toFixed(2)}%) scaleY(${(Math.cos(ang) * FLAT).toFixed(4)})`;
+          cell.node.classList.toggle('mid', k === 0);
+        }
+        // хурдан эргэхэд босоо чиглэлд бүдгэрнэ
+        const blurPx = Math.abs(r.v) < 2.5 ? 0 : Math.round(Math.min(5, Math.abs(r.v) * 0.24) * (innerHeight / 720) * 2) / 2;
+        if (blurPx !== r.blurred) {
+          r.blurred = blurPx;
+          if (blurPx) blur.setAttribute('stdDeviation', `0 ${blurPx}`);
+          strip.style.filter = blurPx ? `url(#${blur.parentNode.id})` : 'none';
+        }
+      },
+      // GSAP-ийн үлдээсэн opacity-г арилгахгүй бол алтан мөр дараагийн эргэлтэд асаалттай үлдэнэ
+      unlight() {
+        node.classList.remove('won');
+        const pay = node.querySelector('.pay');
+        gsap.killTweensOf(pay);
+        gsap.set(pay, { clearProps: 'opacity' });
+      },
+      idle() {
+        r.stop = null;
+        r.v = reduce ? 0 : DRIFT;
+        r.mode = reduce ? 'still' : 'run';
+        r.target = r.v;
+        r.unlight();
+        r.render();
+      },
+      start() {
+        r.unlight();
+        r.stop = null;
+        if (reduce) {
+          r.saved = r.items;
+          r.setItems([{ key: '', label: '…' }]);
+          r.mode = 'still';
+          r.render();
+          return;
+        }
+        r.v = KICK;
+        r.target = CRUISE;
+        r.mode = 'run';
+      },
+      // key-тэй нүдийг цонхны голд endAt мөчид зогсооно; сүүлийн slow секундэд удааширна
+      stopAt(items, key, endAt, slow, done) {
+        const win = Math.max(0, items.findIndex((x) => x.key === key));
+        if (reduce) {
+          later(endAt - Date.now(), () => { r.show(items, key); done(); });
+          return;
+        }
+        r.setItems(items);
+        const t0 = Date.now();
+        const T = Math.max(0.6, (endAt - t0) / 1000 - SETTLE);
+        const D = Math.min(slow, T);
+        const C = T - D;
+        const goal = Math.round(r.pos + CRUISE * (C + D / 3) - OVER);
+        // бүдгэрсэн үед дарааллыг шилжүүлж, зогсох нүдийг азтан болгоно — нүдэнд мэдэгдэхгүй
+        r.offset = win - goal;
+        r.stop = { t0, T, C, D, goal, from: r.pos, V: (goal + OVER - r.pos) / (C + D / 3), done };
+        r.mode = 'stop';
+      },
+      show(items, key) {
+        r.setItems(items);
+        r.pos = Math.round(r.pos);
+        r.offset = Math.max(0, items.findIndex((x) => x.key === key)) - r.pos;
+        r.v = 0;
+        r.mode = 'still';
+        r.render();
+      },
+      tick(dt) {
+        if (r.mode === 'still') return;
+        if (r.mode === 'run') {
+          r.v += Math.max(-40 * dt, Math.min(40 * dt, r.target - r.v));
+          r.pos += r.v * dt;
+          return r.render();
+        }
+        const s = r.stop;
+        const t = (Date.now() - s.t0) / 1000;
+        const before = r.pos;
+        let done = false;
+        if (t < s.C) r.pos = s.from + s.V * t;
+        else if (t < s.T) r.pos = s.from + s.V * (s.C + (s.D / 3) * (1 - (1 - (t - s.C) / s.D) ** 3));
+        else {
+          const k = Math.min(1, (t - s.T) / SETTLE);
+          r.pos = s.goal + OVER * (0.5 + 0.5 * Math.cos(Math.PI * k));
+          done = k === 1;
+        }
+        r.v = done ? 0 : (r.pos - before) / Math.max(dt, 0.001);
+        if (done) {
+          r.mode = 'still';
+          r.stop = null;
+        }
+        r.render();
+        if (done) s.done();
+      },
+    };
+    return r;
   }
 
-  function label(text, mid, span, kind, fill) {
-    const t = el('text', { fill, 'dominant-baseline': 'central' });
-    if (kind === 'table') {
-      // дугаар: хэсгийн өргөнд багтах хэмжээтэй, хүрдний гадна руу «дээшээ» харна
-      const size = Math.min(22, (span * Math.PI / 180) * 66 * 0.62);
-      if (size < 5) return t;
-      const [x, y] = polar(mid, 66);
-      t.setAttribute('class', 'num');
-      t.setAttribute('font-size', size.toFixed(1));
-      t.setAttribute('text-anchor', 'middle');
-      t.setAttribute('transform', `translate(${x.toFixed(2)} ${y.toFixed(2)}) rotate(${mid.toFixed(2)})`);
-      t.textContent = text;
-      return t;
+  const reel = makeReel($('#reel-name'), $('#blur-name feGaussianBlur'));
+  gsap.ticker.add((time, deltaMs) => {
+    if (active) reel.tick(Math.min(deltaMs, 100) / 1000);
+  });
+  // вэб фонт ачаалагдсаны дараа үсгийн хэмжээг дахин тооцно
+  document.fonts.ready.then(() => reel.cells.forEach((c) => {
+    if (c.item) c.who.style.fontSize = fitSize(c.item);
+  }));
+
+  // Хүрдэвч дээр сугалаанд үлдсэн зочдын нэр холимог урсана: өмнөх азтанууд хасагдсан, одоогийн азтан байгаа.
+  let everyone = [];
+  let loading = false;
+  function nameItems(winner) {
+    const won = new Set(info ? info.won : []);
+    const rows = gsap.utils.shuffle(everyone.filter((g) => !won.has(g.id) || (winner && g.id === winner.guestId)));
+    if (winner && !rows.some((g) => g.id === winner.guestId)) rows.push({ ...winner, id: winner.guestId });
+    return rows.map((g) => ({ key: g.id, label: g.name, abbr: g.abbr, color: g.color }));
+  }
+  async function loadNames() {
+    if (loading) return;
+    loading = true;
+    try {
+      everyone = await api('/api/guests');
+    } catch { return; } finally { loading = false; }
+    if (phase === 'idle') {
+      reel.setItems(nameItems());
+      reel.render();
     }
-    // нэр: «Овог Нэр» → «О. Нэр» (заншил ёсоор), голоос хүрээ рүү уншигдана.
-    // Хэсгийн өргөн ба радиусын урт хоёуланд нь багтах хэмжээгээр жижгэрнэ — тасдахгүй.
-    const words = text.split(' ');
-    const short = words.length > 1 ? `${words[0].charAt(0)}. ${words.slice(1).join(' ')}` : text;
-    const room = 88 - 33;
-    const size = Math.min(11, (span * Math.PI / 180) * 62 * 0.62, room / (short.length * 0.55));
-    if (size < 3) return t;
-    t.textContent = short;
-    t.setAttribute('font-size', size.toFixed(1));
-    const left = mid > 180;
-    t.setAttribute('text-anchor', left ? 'start' : 'end');
-    t.setAttribute('transform', left ? `rotate(${(mid + 90).toFixed(2)}) translate(-88 0)` : `rotate(${(mid - 90).toFixed(2)}) translate(88 0)`);
-    return t;
   }
-
-  const tableItems = (rows) => rows.map((r) => ({ key: r.table, label: r.table }));
-  const nameItems = (rows) => rows.map((r) => ({ key: r.id, label: r.name }));
 
   // ---------- бөмбөрчин ба гацуурын хөдөлгөөн ----------
   let march = null;
@@ -300,7 +410,7 @@
     if (phase === 'idle') chomp();
     gsap.delayedCall(5 + Math.random() * 3, idleChomp);
   });
-  // хүрд эргэх зуур бөмбөр дэлдэнэ: хоёр саваа ээлжлэн өргөгдөж бөмбөрийн толгойг цохино,
+  // хүрдэвч эргэх зуур бөмбөр дэлдэнэ: хоёр саваа ээлжлэн өргөгдөж бөмбөрийн толгойг цохино,
   // бөмбөрчин өөрөө хөдөлгөөнгүй зогсоно. Саваа доошоо хурдсаж цохино (power2.in), буцахдаа удааширна.
   function startMarch() {
     if (reduce) return;
@@ -330,141 +440,49 @@
     gsap.to(lid, { y: 0, rotation: 0, duration: 0.5 });
   }
 
-  // ---------- эргэлт ----------
-  let spinTl = null; // админ эргэлтийн дундуур цуцалбал зогсооно
-  // Хүрд: ухарч авч → хурдан эргээд → удааширч → дэгээ сүүлийн дэгээн дээр бага зэрэг буцаж тогтоно.
-  // theta — дэгээний доор ирэх өнцөг (хүрдний өөрийн координатаар).
-  function spin(theta, seconds, done) {
-    const turns = Math.max(3, Math.round(seconds * 0.7));
-    const base = rot + 360 * turns;
-    const target = base + ((((-theta - base) % 360) + 360) % 360);
-    rot = target;
-    if (reduce) {
-      gsap.set(spinner, { rotation: target });
-      spinTl = gsap.delayedCall(seconds, done);
-      return;
-    }
-    chase(0.08);
-    const wind = 0.5, settle = 0.4;
-    spinTl = gsap.timeline()
-      .to(spinner, { rotation: '-=14', duration: wind, ease: 'power2.inOut' })
-      .to(spinner, { rotation: target + 3, duration: Math.max(1, seconds - wind - settle), ease: 'power3.out' })
-      .to(spinner, { rotation: target, duration: settle, ease: 'sine.inOut' })
-      .call(done);
+  // зогссон хүрдэвчний голын нүд алтаар гэрэлтэж, бусад нь бүдгэрнэ
+  function highlight(amount) {
+    reel.node.classList.add('won');
+    gsap.fromTo(reel.node.querySelector('.pay'), { opacity: 0 }, { opacity: 1, duration: 0.18, yoyo: true, repeat: 4 });
+    const box = reel.node.getBoundingClientRect();
+    confetti.burst(box.left + box.width / 2, box.top + box.height / 2, amount);
   }
-
-  // ---------- заагчийн физик ----------
-  // Заагч (дэгээ) хүрдний эргэлтээс кадр бүрт тооцогдоно. Дэгээ үзүүрт шүргэлцэх үед заагч түүнийг
-  // даган хазайна (хөшүүргийн харьцаа ≈ 91/26 — дэгээний радиус / заагчийн шүргэлтийн цэг),
-  // дэгээ үзүүрээс мултармагц сааруулагчтай пүрш шиг буцаж савлана. Хурдан эргэхэд дараагийн
-  // дэгээ ирэхээс өмнө буцаж амжихгүй тул чичирнэ; удаашрахад «түлхэж → тасхийх» нь тод сонсогдоно.
-  // Бүгд хүрдний градусаар: px — заагчийн үзүүрийн хажуугийн байрлал (эерэг = баруун),
-  // CONTACT — дэгээ үзүүрт хүрэх зай, XMAX — дэгээ үзүүрийн доогуур мултрах хамгийн их хазайлт.
-  // Заагчийн эргэлт = -LEVER × px (сөрөг эргэлт = үзүүр баруун тийш).
-  const LEVER = 3.5, CONTACT = 3, XMAX = 7;
-  const OMEGA = 2 * Math.PI * 7, ZETA = 0.28; // пүршний давтамж (7 Гц), сааруулалт
-  let px = 0, pv = 0, lastR = null, lastStep = 0;
-  let passing = new Set(); // үзүүрийн доогуур гарч буй дэгээнүүд — салтлаа тэднийг тооцохгүй
-  const pegsNear = (R, fn) => {
-    const j0 = Math.floor(-R / pegStep);
-    for (let j = j0 - 1; j <= j0 + 2; j++) fn(j, j * pegStep + R);
-  };
-  if (!reduce) gsap.ticker.add((time, deltaMs) => {
-    const R = gsap.getProperty(spinner, 'rotation');
-    // эхний кадр, хүрд солигдсон эсвэл үсэрсэн: үзүүртэй давхцаж буй дэгээг «гарч буй» гэж үзнэ
-    if (lastR === null || lastStep !== pegStep || Math.abs(R - lastR) > 90) {
-      lastR = R;
-      lastStep = pegStep;
-      passing = new Set();
-      pegsNear(R, (j, phi) => { if (Math.abs(phi - px) < CONTACT) passing.add(j); });
-    }
-    const dR = R - lastR;
-    if (!dR && Math.abs(px) < 1e-3 && Math.abs(pv) < 1e-3) return;
-    const dt = Math.min(deltaMs, 50) / 1000;
-    const steps = Math.max(1, Math.ceil(dt / 0.002));
-    const h = dt / steps;
-    for (let i = 1; i <= steps; i++) {
-      pv += (-OMEGA * OMEGA * px - 2 * ZETA * OMEGA * pv) * h;
-      px += pv * h;
-      pegsNear(lastR + (dR * i) / steps, (j, phi) => {
-        const d = phi - px;
-        if (passing.has(j)) { if (Math.abs(d) >= CONTACT) passing.delete(j); return; }
-        if (Math.abs(d) >= CONTACT) return;
-        // дэгээ ирсэн талаасаа түлхэнэ; хэт их хазайвал үзүүрийн доогуур мултарна
-        const nx = d < 0 ? phi + CONTACT : phi - CONTACT;
-        if (Math.abs(nx) > XMAX) {
-          passing.add(j);
-          px = Math.sign(nx) * XMAX;
-          pv = 0;
-        } else {
-          px = nx;
-          if (d < 0 ? pv < 0 : pv > 0) pv = 0;
-        }
-      });
-    }
-    lastR = R;
-    gsap.set(pointer, { rotation: -LEVER * px });
-  });
-
-  // Хүрд зогсох цэг: тухайн хэсгийн дэгээнүүдийн хоорондох санамсаргүй завсар, дотор нь
-  // санамсаргүй байрлал — дэгээ заагчид хүрэхгүй тул заагч яг голоо заан тайван зогсоно.
-  function thetaIn(s) {
-    const room = pegStep / 2 - CONTACT - 0.8;
-    const gaps = [];
-    for (let g = Math.ceil(s.a0 / pegStep - 1e-6); (g + 1) * pegStep <= s.a1 + 1e-6; g++) gaps.push((g + 0.5) * pegStep);
-    if (!gaps.length || room <= 0) return (s.a0 + s.a1) / 2;
-    return gaps[Math.floor(Math.random() * gaps.length)] + (Math.random() * 2 - 1) * room;
-  }
-
-  // Заагч савлахаа больж яг голоо заатал хүлээгээд дараагийн алхам руу шилжинэ
-  let restCheck = null;
-  function whenRested(fn) {
-    restCheck = () => {
-      if (Math.abs(px) > 0.01 || Math.abs(pv) > 0.05) return;
-      gsap.ticker.remove(restCheck);
-      restCheck = null;
-      later(300, fn);
-    };
-    gsap.ticker.add(restCheck);
-  }
-
-  // ялсан хэсэг гэрэлтэж, бусад нь бүдгэрнэ
-  function highlight(s) {
-    const win = $('#win-slice');
-    win.setAttribute('d', arc(s.a0, s.a1, SLICE_R));
-    gsap.to(slices.filter((x) => x !== s).map((x) => x.path), { opacity: 0.3, duration: 0.5 });
-    gsap.fromTo(win, { opacity: 0 }, { opacity: 1, duration: 0.25, yoyo: true, repeat: 4 });
+  function flashBulbs() {
     chase(null);
-    gsap.fromTo(bulbs, { attr: { 'fill-opacity': 1 } }, { attr: { 'fill-opacity': 0.2 }, duration: 0.15, yoyo: true, repeat: 5 });
-    const p = pointer.getBoundingClientRect();
-    confetti.burst(p.left + p.width / 2, p.bottom, 160);
+    gsap.fromTo(bulbs, { attr: { 'fill-opacity': 1 } }, { attr: { 'fill-opacity': 0.2 }, duration: 0.15, yoyo: true, repeat: 7 });
   }
 
   // ---------- төлвүүд ----------
+  let active = false;
   let info = null;
   let seenId = undefined; // эхний асуултаар одоогийн сугалааг «харсан» гэж тэмдэглэнэ
+  let seenN = 0;
+  let settled = false; // азтаны хөдөлгөөн дууссан — дараагийн сугалаа руу шилжиж болно
   let phase = 'idle'; // 'idle' | 'drawing' | 'result'
+  let namesRev = ''; // хүрдэвч дээрх нэрс аль жагсаалтынх вэ
   let timers = [];
   const later = (ms, fn) => timers.push(gsap.delayedCall(Math.max(0, ms) / 1000, fn));
   const clearTimers = () => {
     timers.forEach((t) => t.kill());
     timers = [];
-    if (spinTl) spinTl.kill();
-    spinTl = null;
-    if (restCheck) gsap.ticker.remove(restCheck);
-    restCheck = null;
   };
+  function stopReel() { // админ эргэлтийн дундуур цуцалбал зогсооно
+    reel.stop = null;
+    reel.v = 0;
+    reel.mode = 'still';
+    reel.render();
+  }
 
   function setCounts() {
-    if (!info) return;
-    $('#lk-count').textContent = info.guests;
-    $('#lk-tables').textContent = info.tables;
+    if (!info || !active) return; // сугалаанаас гарсны дараа товчнууд буцаж гарахгүй
+    $('#lk-count').textContent = phase === 'idle' || !info.current ? info.eligible : info.current.of;
     $('#lk-empty').hidden = !(phase === 'idle' && info.guests === 0);
-    // ганц л азтан тодорно — тодорсны дараа эргүүлэх товч алга болно
-    $('#lk-draw').hidden = !adminKey || phase !== 'idle' || info.winners > 0;
+    const ready = !!adminKey && phase === 'idle';
+    $('#lk-draw').hidden = !ready;
+    // азтан тодорсны дараа «Дараагийн сугалаа» машиныг буцааж гаргана, бариулыг тусад нь татна
+    $('#lk-next').hidden = !(adminKey && phase === 'result' && settled && info.eligible > 0);
     $('#lk-draw').disabled = !info.eligible;
-    // азтан тодорсны дараа дараагийн алхам: ханхүү, гүнж тодруулах
-    $('#lk-next').hidden = !adminKey || phase !== 'result';
+    $('#lever').classList.toggle('ready', ready && info.eligible > 0);
   }
 
   function showIdle() {
@@ -472,65 +490,52 @@
     clearTimers();
     fireworks.stop();
     stopMarch();
-    $('#lk-title').textContent = 'Азтан тодруулах';
+    $('#lk-title').textContent = info && info.winners ? 'Дараагийн азтан' : 'Азтан тодруулах';
+    gsap.killTweensOf(['#machine', '.figure', '.reel .strip']);
+    gsap.set('.reel .strip', { opacity: 1 });
     gsap.to('#lk-result', { autoAlpha: 0, duration: 0.4 });
-    gsap.to(['#wheel', '.figure'], { autoAlpha: 1, duration: 0.6 });
+    gsap.to(['#machine', '.figure'], { autoAlpha: 1, duration: 0.6 });
     rest();
-    buildWheel(info ? tableItems(info.wheel) : [], 'table');
+    idleReel();
     chase(reduce ? null : 0.6);
     setCounts();
   }
 
-  // t = { tableEnd, nameStart, end } — энэ төхөөрөмжийн цагаар (ms). tableEnd == null бол ширээний шатыг алгасна.
-  function playDraw(draw, t) {
+  function idleReel() {
+    namesRev = info ? info.guestsRev : '';
+    reel.setItems(nameItems());
+    reel.idle();
+    loadNames();
+  }
+
+  // end — азтан тодрох мөч, энэ төхөөрөмжийн цагаар (ms)
+  function playDraw(draw, end) {
     phase = 'drawing';
     clearTimers();
     fireworks.stop();
     setCounts();
+    gsap.killTweensOf(['#machine', '.figure', '.reel .strip']);
+    gsap.set('.reel .strip', { opacity: 1 });
     gsap.set('#lk-result', { autoAlpha: 0 });
-    gsap.set(['#wheel', '.figure'], { autoAlpha: 1 });
+    gsap.set(['#machine', '.figure'], { autoAlpha: 1 });
     gsap.set([stickL, stickR], { rotation: 0 });
     gsap.set(lid, { y: 0, rotation: 0 });
-    gsap.set('#face', { autoAlpha: 1, scale: 1, svgOrigin: '0 0' });
-    buildWheel(tableItems(draw.wheel.tables), 'table');
-    const winTable = slices.find((s) => s.key === draw.table);
 
-    if (t.tableEnd == null) {
-      gsap.set(spinner, { rotation: (rot = rot - (rot % 360) - thetaIn(winTable)) });
-      return landTable(draw, t, winTable);
-    }
-    $('#lk-title').textContent = 'Ширээ сонгож байна…';
+    $('#lk-title').textContent = 'Азтаныг сугалж байна…';
+    chase(reduce ? null : 0.08);
     startMarch();
     chomp();
-    spin(thetaIn(winTable), (t.tableEnd - Date.now()) / 1000, () => whenRested(() => landTable(draw, t, winTable)));
+    // бариул доод цэгтээ хүрэхэд хүрдэвч хөдөлнө; дундаас нь нээсэн дэлгэцэд шууд эргэж байна
+    const fromStart = !reduce && end - Date.now() > 6000;
+    if (fromStart) pullLever();
+    later(fromStart ? 380 : 0, () => reel.start());
+    later(fromStart ? 1200 : 0, () => reel.stopAt(nameItems(draw), draw.guestId, end, 4.6, () => land(draw)));
   }
 
-  function landTable(draw, t, s) {
+  function land(draw) {
     stopMarch();
-    highlight(s);
-    $('#lk-title').textContent = `Ширээ ${draw.table}!`;
-    gsap.fromTo('#lk-title', { scale: 0.92 }, { scale: 1, duration: 0.5, ease: 'back.out(2)' });
-    chomp();
-    // завсарлагааны дараа хүрд жижгэрч нэрсийн хүрд болон солигдоно
-    later(t.nameStart - Date.now() - 600, () => {
-      gsap.to('#face', { scale: 0.85, autoAlpha: 0, duration: 0.3, ease: 'power2.in', svgOrigin: '0 0' });
-    });
-    later(t.nameStart - Date.now() - 250, () => {
-      buildWheel(nameItems(draw.wheel.names), 'name');
-      gsap.to('#face', { scale: 1, autoAlpha: 1, duration: 0.45, ease: 'back.out(1.6)', svgOrigin: '0 0' });
-      $('#lk-title').textContent = `Ширээ ${draw.table} · нэр сонгож байна…`;
-    });
-    later(t.nameStart - Date.now() + 200, () => {
-      const winName = slices.find((x) => x.key === draw.guestId);
-      startMarch();
-      spin(thetaIn(winName), (t.end - Date.now()) / 1000, () => whenRested(() => land(draw, winName)));
-    });
-  }
-
-  function land(draw, s) {
-    phase = 'result';
-    stopMarch();
-    highlight(s);
+    highlight(220);
+    flashBulbs();
     // бөмбөрчин саваагаа өргөж, бэлгийн таг үсэрнэ
     cheer(true);
     showResult(draw, true);
@@ -538,127 +543,143 @@
 
   function showResult(draw, fromDraw) {
     phase = 'result';
+    settled = false;
     clearTimers();
+    setCounts();
     $('#lk-title').textContent = 'Азтан тодорлоо!';
     $('#lk-ticket').innerHTML = Shine.goldTicket({
-      name: draw.name, table: draw.table, stub: draw.claimed ? 'Азтаны утсанд очлоо' : 'Тайз дээр гардуулна',
+      ...draw, stub: draw.claimed ? 'Азтаны утсанд очлоо' : 'Тайз дээр гардуулна',
     });
-    $('#lk-result-table').textContent = `Ширээ ${draw.table}`;
-    $('#lk-result-name').textContent = draw.name;
+    $('#lk-result-name').innerHTML = Shine.nameHtml(draw);
+    $('#lk-result-name').style.setProperty('--len', Math.max(...Shine.nameLines(draw).map((l) => l.length)));
+    $('#lk-result-dept').innerHTML = Shine.deptTag(draw);
     $('#lk-result-text').textContent = draw.claimed
       ? 'Утсаа шалгаарай — алтан тасалбар таны утсанд!'
       : 'Тайз руу ирж алтан тасалбараа аваарай!';
-    const tl = gsap.timeline({ delay: fromDraw && !reduce ? 1.6 : 0 });
-    tl.to(['#wheel', '.figure'], { autoAlpha: 0.1, duration: 0.6 })
+    // тасалбар машины нүхнээс гарч ирээд байрандаа нисэж очно
+    const slot = $('#ticket-slot').getBoundingClientRect();
+    const spot = $('#lk-ticket').getBoundingClientRect();
+    const from = fromDraw && !reduce
+      ? { x: slot.left + slot.width / 2 - spot.left - spot.width / 2, y: slot.top - spot.top - spot.height / 2, scale: 0.25, rotation: 0, opacity: 0 }
+      : { scale: 0.6, rotation: -16, opacity: 0 };
+    gsap.set(['#lk-result-name', '#lk-result-dept', '#lk-result-text'], { opacity: 0 });
+    timers.push(gsap.timeline({ delay: fromDraw && !reduce ? 1.6 : 0 })
       .set('#lk-result', { autoAlpha: 1 })
-      .fromTo('#lk-result .gold-ticket', { scale: 0.6, rotation: -16, opacity: 0 },
-        { scale: 1, rotation: -4, opacity: 1, duration: reduce ? 0.3 : 1.1, ease: 'expo.out' })
-      .fromTo('#lk-result-table', { opacity: 0 }, { opacity: 1, duration: 0.4 }, '-=0.7')
-      .fromTo('#lk-result-name', { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6 }, '-=0.5')
-      .fromTo('#lk-result-text', { opacity: 0 }, { opacity: 1, duration: 0.6 }, '-=0.3')
+      .fromTo('#lk-result .gold-ticket', from, { x: 0, y: 0, scale: 1, rotation: -4, duration: reduce ? 0.3 : 1.2, ease: 'expo.inOut' }, 0)
+      .to('#lk-result .gold-ticket', { opacity: 1, duration: 0.25 }, 0)
+      .to(['#machine', '.figure'], { autoAlpha: 0.1, duration: 0.6 }, reduce ? 0 : 0.35)
+      .to('.reel .strip', { opacity: 0, duration: 0.6 }, '<') // хүрдэн дээрх нэр азтаны нэрийн ард давхардахгүй
+      .fromTo('#lk-result-name', { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6 }, '-=0.3')
+      .fromTo(['#lk-result-dept', '#lk-result-text'], { opacity: 0 }, { opacity: 1, duration: 0.6 }, '-=0.3')
       .call(() => {
         fireworks.start();
-        const r = $('#lk-result .gold-ticket').getBoundingClientRect();
-        confetti.burst(r.left + r.width / 2, r.top + r.height * 0.3, 240);
+        const b = $('#lk-result .gold-ticket').getBoundingClientRect();
+        confetti.burst(b.left + b.width / 2, b.top + b.height * 0.3, 240);
+        settled = true;
         setCounts();
-      });
+      }));
   }
 
   // ---------- сервертэй холбоо ----------
   function apply(next) {
+    if (!active) return; // тайзнаас гарсны дараа ирсэн хоцорсон хариу «Бариул татах» товчийг буцааж гаргахгүй
     info = next;
     const cur = info.current;
     const first = seenId === undefined;
     if (cur && cur.id !== seenId) {
+      const undone = !first && cur.n < seenN; // админ сүүлийн азтаныг цуцалсан — өмнөх азтаныг дахин гаргахгүй
       seenId = cur.id;
-      const now = Date.now();
-      const t = {
-        tableEnd: Shine.deadlineFrom(cur.tableAt, info.now),
-        nameStart: Shine.deadlineFrom(cur.nameAt, info.now),
-        end: Shine.deadlineFrom(cur.at, info.now),
-      };
-      if (t.tableEnd - now > 1500) return playDraw(cur, t);
-      if (t.end - now > 2500) return playDraw(cur, { ...t, tableEnd: null }); // ширээний шатыг алгасна
+      seenN = cur.n;
+      if (undone) return showIdle();
+      const end = Shine.deadlineFrom(cur.at, info.now);
+      if (end - Date.now() > 2500) return playDraw(cur, end);
       // хөдөлгөөн эхлэхээс өмнө тодорсон, эсвэл дэлгэцийг дахин ачааллав — азтан хэвээр харагдана
       if (first) cheer(false);
+      stopReel();
+      reel.show(nameItems(cur), cur.guestId);
       return showResult(cur, false);
     }
     if (!cur && seenId) { // админ азтануудыг цэвэрлэв
       seenId = null;
+      seenN = 0;
       return showIdle();
     }
     if (first) {
       seenId = null;
       return showIdle();
     }
-    // зочдын жагсаалт өөрчлөгдвөл зогсонги үед хүрдийг шинэчилнэ
-    if (phase === 'idle' && wheelSig !== 'table' + JSON.stringify(tableItems(info.wheel))) buildWheel(tableItems(info.wheel), 'table');
+    // зочдын жагсаалт өөрчлөгдвөл зогсонги үед хүрдэвчийг шинэчилнэ; сүлжээ тасарч нэрс ирээгүй бол дахин татна
+    if (phase === 'idle' && namesRev !== info.guestsRev) idleReel();
+    else if (!everyone.length && info.guests) loadNames();
     setCounts();
   }
 
   async function poll() {
     try {
-      apply(await api('/api/lucky'));
+      apply(await api('/api/lucky?screen'));
     } catch { /* дахин оролдоно */ }
   }
 
   // админ энэ компьютер дээр нэвтэрсэн бол проектороос шууд эргүүлж болно
-  async function draw() {
-    if (!adminKey || phase !== 'idle' || !info || !info.eligible || info.winners > 0) return;
+  async function draw(e) {
+    if (!adminKey || phase !== 'idle' || !info || !info.eligible || e.timeStamp < leverFrom) return;
     $('#lk-draw').hidden = true;
     try {
       apply(await api('/api/admin/lucky-draw', { method: 'POST', headers: { 'x-admin-key': adminKey } }));
     } catch (err) {
       setCounts();
-      alert(err.message);
+      ShineScreen.say(err.message);
     }
   }
 
   // ---------- тодруулах дэлгэцтэй холбох ----------
-  let active = false;
   let pollTimer = null;
-  let onNext = null;
+  // «Дараагийн сугалаа»-г хоёр товшиход дараагийн азтан шууд сугалагдахгүй: бариул 1 секундын дараа ажиллана.
+  // Товшсон мөчөөр нь (timeStamp) шүүнэ — компьютер удааширч хоцорч боловсруулсан ч тооцогдохгүй
+  let leverFrom = 0;
+
+  function next() {
+    leverFrom = Infinity;
+    setTimeout(() => { leverFrom = performance.now(); }, 1000);
+    $('#lk-next').blur(); // дараагийн Space товчийг биш бариулыг татна
+    showIdle();
+  }
 
   $('#lk-draw').addEventListener('click', draw);
-  $('#lk-next').addEventListener('click', async () => {
-    $('#lk-next').hidden = true;
-    try {
-      await api('/api/admin/settings', {
-        method: 'POST', headers: { 'x-admin-key': adminKey }, body: { revealed: true, votingOpen: false },
-      });
-      if (onNext) onNext();
-    } catch (err) {
-      setCounts();
-      alert(err.message);
-    }
-  });
+  $('#lk-next').addEventListener('click', next);
+  $('#lever').addEventListener('click', draw); // бариулыг өөрийг нь дарж болно
+
   addEventListener('keydown', (e) => {
-    if (!active || e.code !== 'Space' || e.repeat || e.target.closest('button, input, textarea')) return;
+    if (!active || ShineFilm.playing || e.code !== 'Space' || e.repeat || e.target.closest('button, input, textarea')) return;
     e.preventDefault();
-    draw();
+    if (!$('#lk-next').hidden) next();
+    else draw(e);
   });
 
   gsap.set(['#lucky', '#lk-result'], { autoAlpha: 0 });
 
   window.ShineLucky = {
-    // fx = { confetti, fireworks, onNext } — onNext: тодруулга эхэлсэн тул дэлгэц шинэчлэгдэнэ
     init(fx) {
-      ({ confetti, fireworks, onNext } = fx);
+      ({ confetti, fireworks } = fx);
     },
     enter() {
       if (active) return;
       active = true;
       seenId = undefined; // дахин ачаалсан мэт: дууссан сугалаа байвал азтан шууд харагдана
+      seenN = 0; // эс бөгөөс туршилтыг цэвэрлэсний дараах эхний азтаныг «цуцалсан» гэж үзээд харуулахгүй
       phase = 'idle';
       gsap.to('#lucky', { autoAlpha: 1, duration: 0.6 });
-      poll();
-      pollTimer = setInterval(poll, 1000);
+      // эхлээд нэрс, дараа нь сугалааны төлөв; эхний хүсэлтүүд нь амжилтгүй болсон ч секунд тутам дахин асууна
+      let asked = false;
+      loadNames().then(() => { asked = true; if (active) poll(); });
+      pollTimer = setInterval(() => { if (asked) poll(); }, 1000);
     },
     leave() {
       if (!active) return;
       active = false;
       clearInterval(pollTimer);
       clearTimers();
+      stopReel();
       stopMarch();
       chase(null);
       fireworks.stop();

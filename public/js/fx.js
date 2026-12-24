@@ -47,7 +47,8 @@
         ctx.fillStyle = `rgba(243,246,255,${f.a})`;
         ctx.fill();
       }
-      requestAnimationFrame(frame);
+      if (document.body.classList.contains('filming')) setTimeout(frame, 300); // бичлэгийн ард зурахгүй
+      else requestAnimationFrame(frame);
     })();
   }
 

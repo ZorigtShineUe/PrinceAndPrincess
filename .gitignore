@@ -6,6 +6,8 @@ data/
 .claude/
 *.log
 public/vendor/
+# Нээлтийн бичлэгүүд — том, ажилтнуудын дүр төрхтэй тул git-д оруулахгүй
+public/video/
 .vercel/
 .env*
 .agents/

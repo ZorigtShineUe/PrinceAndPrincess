@@ -5,28 +5,30 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Тодруулга — Ханхүү, Гүнж 2027</title>
   <link rel="icon" href="/img/logo.webp">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Yeseva+One&family=Lora:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="preload" href="/fonts/yeseva-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/yeseva-cyrillic-ext.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/lora-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/lora-cyrillic-ext.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/fonts/fonts.css">
   <link rel="stylesheet" href="/css/style.css">
   <style>
-    body { overflow: hidden; height: 100vh; }
+    body { overflow: hidden; height: 100vh; user-select: none; }
     .wait {
       position: relative; z-index: 2; height: 100vh; display: grid;
       grid-template-columns: minmax(260px, 40vw) 1fr; align-items: center; gap: 4vw;
       padding: var(--valance-h) calc(var(--edge) + 4vw) 0;
     }
     .wait .tree-box { height: 78vh; }
-    .wait h1 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: clamp(46px, 6.6vw, 104px); line-height: 1.02; }
+    .wait h1 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: max(clamp(46px, 6.6vw, 104px), 5.4vw); line-height: 1.02; }
     .wait h1 .year { display: block; }
-    .wait .count { margin-top: 4vh; font-size: clamp(20px, 2vw, 30px); color: var(--muted); font-style: italic; }
+    .wait .count { margin-top: 4vh; font-size: max(clamp(20px, 2vw, 30px), 1.56vw); color: var(--muted); font-style: italic; }
     .wait .count b { font-family: var(--font-display); font-style: normal; font-weight: 400; color: var(--gold-soft); font-size: 1.8em; margin-right: 10px; }
     .big-timer { margin: 4vh 0 0; display: flex; flex-direction: column; gap: .5vh; }
     .big-timer[hidden] { display: none; }
-    .big-timer span { color: var(--muted); font-style: italic; font-size: clamp(18px, 1.8vw, 28px); }
+    .big-timer span { color: var(--muted); font-style: italic; font-size: max(clamp(18px, 1.8vw, 28px), 1.45vw); }
     .big-timer b {
       font-family: var(--font-display); font-weight: 400; line-height: 1; font-variant-numeric: tabular-nums;
-      font-size: clamp(130px, 28vh, 320px);
+      font-size: clamp(130px, 28vh, 640px);
       background: var(--gilt); -webkit-background-clip: text; background-clip: text; color: transparent;
       filter: drop-shadow(0 8px 30px rgba(0, 0, 0, .5));
     }
@@ -34,10 +36,10 @@
     @keyframes big-pulse { 50% { transform: scale(1.06); filter: drop-shadow(0 0 22px rgba(200, 40, 61, .85)); } }
     .big-timer b { display: inline-block; transform-origin: left center; }
     /* тоолуур явж байхад гарчиг жижгэрч, тоолуур тайзны гол дүр болно */
-    .wait:has(.big-timer:not([hidden])) h1 { font-size: clamp(36px, 4.4vw, 70px); }
+    .wait:has(.big-timer:not([hidden])) h1 { font-size: max(clamp(36px, 4.4vw, 70px), 3.64vw); }
     .wait:has(.big-timer:not([hidden])) .count { margin-top: 2vh; }
-    .round-note { margin: 2vh 0 0; color: var(--gold-soft); font-size: clamp(18px, 1.8vw, 28px); }
-    .tie-note { margin: 1vh 0 0; color: var(--gold-soft); font-style: italic; font-size: clamp(16px, 2.2vh, 26px); visibility: hidden; }
+    .round-note { margin: 2vh 0 0; color: var(--gold-soft); font-size: max(clamp(18px, 1.8vw, 28px), 1.45vw); }
+    .tie-note { margin: 1vh 0 0; color: var(--gold-soft); font-style: italic; font-size: clamp(16px, 2.2vh, 52px); visibility: hidden; }
 
     /* 3-2-1 нь хаалттай хөшиг дээр алтаар гарна */
     .countdown {
@@ -51,21 +53,23 @@
       position: fixed; inset: 0; z-index: 3; display: grid; grid-template-rows: auto 1fr;
       justify-items: center; padding: calc(var(--valance-h) + 3vh) calc(var(--edge) + 3vw) 4vh; visibility: hidden;
     }
-    .stage-final h2 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: clamp(32px, 5vh, 58px); color: var(--ivory); }
-    .duo { display: flex; gap: 8vw; align-items: center; justify-content: center; flex-wrap: wrap; }
-    .duo .side { display: flex; flex-direction: column; align-items: center; }
+    .stage-final h2 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: clamp(32px, 5vh, 116px); color: var(--ivory); }
+    .duo { display: flex; gap: 4vw; align-items: center; justify-content: center; width: 100%; }
+    .duo .side { flex: 0 1 41vw; min-width: 0; display: flex; flex-direction: column; align-items: center; }
     .duo .side h3 {
-      margin: 0 0 1vh; font-family: var(--font-display); font-weight: 400; font-size: clamp(30px, 4.6vh, 54px); visibility: hidden;
+      margin: 0 0 1vh; font-family: var(--font-display); font-weight: 400; font-size: clamp(30px, 4.6vh, 108px); visibility: hidden;
     }
-    .duo .side .people { display: flex; gap: 3vw; }
-    .duo .candidate { width: min(30vh, 22vw); padding-top: 6vh; }
-    .duo .crown { width: 12vh; height: 7.3vh; }
-    .duo .shield-wrap { max-width: none; }
-    .duo .shield .initials { font-size: 10vh; }
-    .duo .candidate .name { font-size: clamp(30px, 5vh, 58px); margin-top: 2vh; }
-    .duo .candidate .surname { font-size: .42em; }
-    .duo .candidate .dept { font-size: clamp(16px, 2.2vh, 24px); }
-    .duo .votes { font-size: clamp(16px, 2vh, 22px); }
+    /* санал тэнцвэл бүгд нэг дэлгэцэд багтана: --cols багана, --k хэмжээ (reveal.js) */
+    .duo .side .people { --w: calc(40vw / var(--cols, 1) - 1vw); display: flex; flex-wrap: wrap; justify-content: center; gap: 1.6vh 1vw; }
+    .duo .candidate { width: var(--w); padding: calc(6vh * var(--k, 1)) 0 0; }
+    .duo .crown { width: calc(12vh * var(--k, 1)); height: calc(7.3vh * var(--k, 1)); }
+    .duo .shield-wrap { width: min(calc(30vh * var(--k, 1)), 22vw, 100%); max-width: none; }
+    .duo .shield .initials { font-size: calc(10vh * var(--k, 1)); }
+    .duo .candidate .name { --max: calc(clamp(30px, 5vh, 116px) * (.35 + .65 * var(--k, 1))); margin-top: calc(2vh * var(--k, 1)); }
+    .duo .candidate .surname { font-size: max(.42em, 1.6vh); }
+    .duo .candidate .dept { font-size: calc(clamp(16px, 2.2vh, 48px) * (.5 + .5 * var(--k, 1))); }
+    .duo .votes { font-size: calc(clamp(16px, 2vh, 44px) * (.6 + .4 * var(--k, 1))); }
+    .duo .dense .dept { display: none; }
     .duo .shield-line path.sel { stroke-width: 6; }
 
     .wait h1 .year, .stage-final h2 .year, .duo .side h3 {
@@ -74,36 +78,95 @@
 
     .reveal-btn { position: fixed; right: calc(var(--edge) + 20px); bottom: 24px; z-index: 40; }
 
-    /* ---------- 2-р хэсэг: азтан сугалах хүрд (санал хураалтын дараа, тодруулгын өмнө) ---------- */
+    /* ---------- бичлэг: хөшиг, цаасан шороо бүгдийн дээгүүр ---------- */
+    .film { position: fixed; inset: 0; z-index: 100; background: #000; cursor: none; }
+    .filming > :not(.film, .net-dot, .screen-msg) { visibility: hidden !important; animation-play-state: paused; }
+    .film[hidden], .film-ask[hidden], .film-ask [hidden] { display: none; }
+    .film video { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .film-ask {
+      position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 24px;
+      padding: 24px; text-align: center; cursor: default; background: rgba(28, 6, 9, .92);
+    }
+    /* дуу хаалттай тоглож байхад бичлэгийг халхлахгүй, доор нь асууна */
+    .film-ask.over { inset: auto 0 6vh; padding: 18px 24px; background: rgba(28, 6, 9, .8); grid-auto-flow: column; }
+    .film-ask.over p { max-width: none; font-size: clamp(18px, 2vw, 28px); }
+    .setup { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: rgba(28, 6, 9, .72); }
+    .setup[hidden], .net-dot[hidden], .screen-msg[hidden] { display: none; }
+    .screen-msg { position: fixed; z-index: 120; left: 28px; bottom: 6px; margin: 0; padding: 6px 14px; border-radius: 8px; max-width: 50vw; background: rgba(28, 6, 9, .9); color: var(--gold-soft); font-size: 16px; }
+    .setup-card { width: min(640px, 90vw); padding: 36px 40px; border-radius: 18px; border: 1px solid rgba(216, 169, 59, .55); background: var(--ink); }
+    .setup-card h2 { margin: 0 0 16px; font-family: var(--font-display); font-weight: 400; font-size: 36px; }
+    .setup-card ul { list-style: none; margin: 0 0 20px; padding: 0; font-size: 20px; }
+    .setup-card li { padding: 9px 0; border-bottom: 1px solid rgba(217, 185, 162, .16); font-variant-numeric: tabular-nums; }
+    .setup-card li::before { content: '…'; display: inline-block; width: 1.5em; color: var(--gold-soft); }
+    .setup-card li.ok::before { content: '✓'; }
+    .setup-card li.bad { color: #ff9aa3; }
+    .setup-card li.bad::before { content: '!'; color: inherit; }
+    .setup-card p { margin: 20px 0 0; color: var(--muted); }
+    .setup-card .row { display: flex; gap: 12px; flex-wrap: wrap; }
+    .setup-card kbd { font: inherit; padding: 0 8px; border: 1px solid rgba(216, 169, 59, .5); border-radius: 6px; color: var(--gold-soft); }
+    .net-dot { position: fixed; z-index: 120; left: 10px; bottom: 10px; width: 10px; height: 10px; border-radius: 50%; background: #ff4d5e; }
+    .film-ask p { margin: 0; max-width: 32ch; font-size: clamp(20px, 2.6vw, 36px); color: var(--ivory); }
+
+    /* ---------- 3-р хэсэг: азтан сугалааны машин (ханхүү, гүнж тодорсны дараа) ---------- */
     .lucky {
-      --wheel-h: min(60vh, 66vw);
+      --mh: min(61vh, 33vw);              /* машины өндөр */
+      --mw: calc(var(--mh) * 560 / 404);  /* өргөн — зургийн харьцаагаар */
       position: fixed; inset: 0; z-index: 3; display: grid; grid-template-rows: auto 1fr;
       justify-items: center; text-align: center; visibility: hidden;
       padding: calc(var(--valance-h) + 2vh) calc(var(--edge) + 3vw) 4vh;
     }
     .lucky h2.lk-title {
-      margin: 0; font-family: var(--font-display); font-weight: 400; line-height: 1.05;
-      font-size: clamp(38px, 7vh, 88px);
+      margin: 0 0 -.15em; padding-bottom: .15em; font-family: var(--font-display); font-weight: 400; line-height: 1.05; /* у, р-ийн сүүл тасрахгүй */
+      font-size: clamp(38px, 7vh, 176px);
       background: var(--gilt); -webkit-background-clip: text; background-clip: text; color: transparent;
     }
-    .lucky .lk-count { margin: .6vh 0 0; font-size: clamp(18px, 2.5vh, 30px); color: var(--muted); font-style: italic; }
+    .lucky .lk-count { margin: .6vh 0 0; font-size: clamp(18px, 2.5vh, 60px); color: var(--muted); font-style: italic; }
     .lucky .lk-count b { font-family: var(--font-display); font-style: normal; font-weight: 400; color: var(--gold-soft); font-size: 1.5em; margin-right: 8px; }
-    /* тайз: голд нь бөмбөр-хүрд, хоёр талд нь Щелкунчик харуулууд */
+    /* тайз: голд нь сугалааны машин, хоёр талд нь гацуур мод, бөмбөрчин */
     .arena { position: relative; width: 100%; min-height: 0; }
-    .wheel {
-      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-      height: var(--wheel-h); aspect-ratio: 240 / 250; overflow: visible;
-      filter: drop-shadow(0 20px 40px rgba(0, 0, 0, .55));
+    .machine {
+      position: absolute; left: calc(50% - var(--mw) / 2); top: calc(50% - var(--mh) / 2);
+      width: var(--mw); height: var(--mh);
     }
-    .wheel text { font-family: var(--font-body); font-weight: 600; pointer-events: none; }
-    .wheel text.num { font-family: var(--font-display); font-weight: 400; }
+    .machine > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+    .machine text { font-family: var(--font-display); }
+    #lever.ready { cursor: pointer; }
+    /* хүрдэвч: зааны ясан цилиндр, дээд доод ирмэг рүүгээ сүүдэртэй */
+    .reel {
+      position: absolute; top: calc(100% * 146 / 404); height: calc(100% * 156 / 404);
+      container-type: size; overflow: hidden; border-radius: 4px;
+      background: #f7ecd8; color: #7d1121; font-family: var(--font-display);
+    }
+    #reel-name { left: calc(100% * 68 / 560); width: calc(100% * 384 / 560); }
+    .reel .strip { position: absolute; inset: 0; }
+    .reel .cell {
+      position: absolute; left: 0; right: 0; height: 40%; top: 30%;
+      display: grid; place-content: center; justify-items: center; gap: 2.2cqh; line-height: 1; white-space: nowrap;
+      background: #f7ecd8; border-bottom: 1px solid rgba(226, 185, 85, .7); transition: filter .4s;
+    }
+    /* тэнхимийн товчлол нэрийн доор; нүдний дэвсгэр нь тэнхимийн өнгө */
+    .reel .abbr { font-family: var(--font-body); font-weight: 600; font-size: 11cqh; letter-spacing: .12em; margin-right: -.12em; }
+    .reel .abbr:empty { display: none; }
+    /* зогссон нүдний алтан хүрээ, гэрэлтэлт — тэнхимийн өнгө нь харагдсан хэвээр */
+    .reel .pay {
+      position: absolute; z-index: 1; left: 0; right: 0; top: 30%; height: 40%; opacity: 0;
+      box-shadow: inset 0 0 0 1.6cqh #f2d48a, inset 0 0 9cqh rgba(255, 236, 180, .55), 0 0 7cqh rgba(242, 212, 138, .9);
+    }
+    .reel::after {
+      content: ''; position: absolute; inset: 0; pointer-events: none;
+      background: linear-gradient(180deg, rgba(28, 6, 9, .82) 0%, rgba(28, 6, 9, .28) 24%, transparent 34%, transparent 66%, rgba(28, 6, 9, .28) 76%, rgba(28, 6, 9, .82) 100%);
+      box-shadow: inset 0 0 0 1px rgba(28, 6, 9, .5);
+    }
+    .reel.won .pay { opacity: 1; }
+    .reel.won .cell { filter: brightness(.4); }
+    .reel.won .cell.mid { filter: none; }
     .figure {
-      position: absolute; height: calc(var(--wheel-h) * .9);
-      top: calc(50% + var(--wheel-h) * .5 - var(--wheel-h) * .9);
+      position: absolute; height: calc(var(--mh) * .92);
+      top: calc(50% + var(--mh) * .5 - var(--mh) * .92);
     }
     .figure svg { width: 100%; height: 100%; overflow: visible; }
-    .figure.tree { aspect-ratio: 220 / 360; right: calc(50% + var(--wheel-h) * .5 + 1vw); }
-    .figure.soldier { aspect-ratio: 160 / 360; left: calc(50% + var(--wheel-h) * .5 + 2vw); }
+    .figure.tree { aspect-ratio: 220 / 360; right: calc(50% + var(--mw) * .5 + .4vw); }
+    .figure.soldier { aspect-ratio: 160 / 360; left: calc(50% + var(--mw) * .5 + .8vw); }
     .lk-result {
       position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 4vw;
       visibility: hidden; pointer-events: none; text-align: left;
@@ -112,24 +175,24 @@
     .lk-result .gold-ticket { width: min(39vh, 30vw); }
     /* нэр зөвхөн үгийн хооронд таслагдана */
     .lk-result h3 {
-      margin: 0 0 2vh; max-width: 42vw; font-family: var(--font-display); font-weight: 400; line-height: 1;
-      font-size: clamp(40px, 8.5vh, 112px); text-wrap: balance;
+      margin: 0 0 calc(2vh - .25em); padding-bottom: .25em; /* у, ү, р-ийн сүүл тасрахгүй */
+      max-width: 42vw; font-family: var(--font-display); font-weight: 400; line-height: 1;
+      font-size: min(clamp(36px, min(8.5vh, 5vw), 224px), calc(66vw / var(--len, 1))); text-wrap: balance; /* --len: урт үгийн үсгийн тоо */
       background: var(--gilt); -webkit-background-clip: text; background-clip: text; color: transparent;
       filter: drop-shadow(0 8px 30px rgba(0, 0, 0, .6));
     }
-    .lk-result p { margin: 0; max-width: 24ch; font-size: clamp(20px, 3.2vh, 38px); color: var(--ivory); }
-    .lk-result .lk-kicker {
-      margin: 0 0 1.4vh; color: var(--gold-soft); font-family: var(--font-display);
-      font-size: clamp(22px, 4vh, 48px); letter-spacing: .04em;
-    }
+    #lk-result-dept .dept-tag { font-size: clamp(22px, 4vh, 96px); margin-bottom: 2.4vh; }
+    .lk-result p { margin: 0; max-width: 24ch; font-size: clamp(20px, 3.2vh, 76px); color: var(--ivory); }
     .lk-empty {
       position: absolute; left: 0; right: 0; bottom: 0; margin: 0;
-      color: var(--gold-soft); font-style: italic; font-size: clamp(18px, 2.6vh, 30px);
+      color: var(--gold-soft); font-style: italic; font-size: clamp(18px, 2.6vh, 60px);
     }
     .reveal-btn kbd { font: inherit; opacity: .6; margin-left: 6px; font-size: .85em; }
     @media (max-width: 760px) {
+      .lucky { --mh: min(60vh, 64vw); }
       .figure { display: none; }
       .lk-result { flex-direction: column; text-align: center; gap: 2vh; }
+      .lk-result h3 { max-width: 84vw; font-size: min(36px, calc(125vw / var(--len, 1))); }
       .lk-result .gold-ticket { width: min(27vh, 60vw); }
     }
     @media (max-width: 760px) {
@@ -140,8 +203,8 @@
       .big-timer b { transform-origin: center; font-size: 30vw; }
       .stage-final { overflow-y: auto; text-align: center; }
       .duo { flex-direction: column; gap: 4vh; }
-      .duo .side .people { justify-content: center; flex-wrap: wrap; }
-      .duo .candidate { width: 40vw; }
+      .duo .side { flex: none; width: 100%; }
+      .duo .side .people { --w: 40vw !important; --k: .8 !important; }
       .reveal-btn { right: 50%; transform: translateX(50%); }
     }
   </style>
@@ -179,52 +242,94 @@
   <section class="lucky" id="lucky" aria-label="Азтан сугалах">
     <header>
       <h2 class="lk-title" id="lk-title">Азтан тодруулах</h2>
-      <p class="lk-count"><b id="lk-count">0</b>зочин · <b id="lk-tables">0</b>ширээ</p>
+      <p class="lk-count"><b id="lk-count">0</b>зочин</p>
     </header>
 
     <div class="arena">
       <div class="figure tree" aria-hidden="true"></div>
       <div class="figure soldier" aria-hidden="true"></div>
 
-      <!-- Щелкунчикийн бөмбөр шиг хүрд: хүрээ, гэрэл, дэгээ хөдлөхгүй; дотор тал нь эргэнэ -->
-      <svg class="wheel" id="wheel" viewBox="-120 -130 240 250" role="img" aria-label="Азтан сугалах хүрд">
-        <defs>
-          <radialGradient id="hub-gold" cx=".4" cy=".35" r=".8">
-            <stop offset="0" stop-color="#fff1c2"/><stop offset=".5" stop-color="#e2b955"/><stop offset="1" stop-color="#9c6a22"/>
-          </radialGradient>
-          <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur stdDeviation="3" result="b"/>
-            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
-          </filter>
-          <clipPath id="hub-clip"><circle r="19"/></clipPath>
-        </defs>
-        <circle r="112" fill="#7d1121" stroke="#e2b955" stroke-width="2.5"/>
-        <polyline id="cord" fill="none" stroke="#e2b955" stroke-width="1.8" stroke-linejoin="round"/>
-        <g id="bulbs"></g>
-        <circle r="97" fill="none" stroke="#e2b955" stroke-width="3"/>
-        <g id="face">
-          <g id="spinner">
-            <g id="slices"></g>
-            <path id="win-slice" fill="#f2d48a" filter="url(#glow)" opacity="0"/>
-            <g id="labels"></g>
-            <g id="pegs"></g>
+      <!-- Сугалааны машин: театрын тайз шиг их бие, гэрэл, бариул нь SVG; эргэдэг нэрсийн хүрдэвч нь HTML (lucky.js) -->
+      <div class="machine" id="machine" role="img" aria-label="Азтан сугалааны машин">
+        <svg viewBox="0 0 560 404" aria-hidden="true">
+          <defs>
+            <linearGradient id="mc-red" x1="0" x2="1"><stop offset="0" stop-color="#8a1222"/><stop offset=".25" stop-color="#cc2e40"/><stop offset=".7" stop-color="#b51f36"/><stop offset="1" stop-color="#6e0d19"/></linearGradient>
+            <linearGradient id="mc-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f8e19b"/><stop offset=".55" stop-color="#d9ab4c"/><stop offset="1" stop-color="#a87a2a"/></linearGradient>
+            <linearGradient id="mc-goldv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8e4a6"/><stop offset=".5" stop-color="#e2b955"/><stop offset="1" stop-color="#a8752a"/></linearGradient>
+            <linearGradient id="mc-teal" x1="0" x2="1"><stop offset="0" stop-color="#1f6b70"/><stop offset="1" stop-color="#0c3236"/></linearGradient>
+            <radialGradient id="mc-ball" cx=".36" cy=".32" r=".8"><stop offset="0" stop-color="#ff9a92"/><stop offset=".35" stop-color="#d8303f"/><stop offset="1" stop-color="#6e0d19"/></radialGradient>
+            <pattern id="mc-harl" width="26" height="36" patternUnits="userSpaceOnUse"><path d="M13 0L26 18L13 36L0 18Z" fill="#e2b955" fill-opacity=".2"/></pattern>
+            <clipPath id="mc-logo"><circle cx="260" cy="55" r="27"/></clipPath>
+            <filter id="mc-grain" x="0" y="0" width="100%" height="100%">
+              <feTurbulence type="fractalNoise" baseFrequency="1.2" numOctaves="2" seed="7" result="n"/>
+              <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.1 0.6" result="dots"/>
+              <feComposite in="dots" in2="SourceAlpha" operator="in" result="speck"/>
+              <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="speck"/></feMerge>
+            </filter>
+            <filter id="blur-name" x="0" y="-10%" width="100%" height="120%"><feGaussianBlur stdDeviation="0 0"/></filter>
+          </defs>
+          <ellipse cx="264" cy="399" rx="286" ry="9" fill="#000" opacity=".38"/>
+
+          <!-- бариул: их биеийн ард байрлах суурь, иш, бөмбөлөг -->
+          <g id="lever">
+            <rect x="490" y="98" width="68" height="246" fill="transparent"/>
+            <rect x="492" y="196" width="30" height="60" rx="8" fill="url(#mc-goldv)" stroke="#7d1121" stroke-width="1.5"/>
+            <line x1="534" y1="226" x2="534" y2="118" id="lever-arm" stroke="#d9ab4c" stroke-width="9" stroke-linecap="round"/>
+            <circle cx="534" cy="226" r="15" fill="url(#mc-gold)" stroke="#7d1121" stroke-width="1.5"/>
+            <circle cx="534" cy="226" r="5" fill="#7d1121"/>
+            <circle id="lever-ball" r="17" fill="url(#mc-ball)" stroke="#4a0711" stroke-width="1"/>
           </g>
-        </g>
-        <circle r="29" fill="url(#hub-gold)" stroke="#7d1121" stroke-width="2"/>
-        <circle r="21" fill="#f7ecd8"/>
-        <image href="/img/logo.webp" x="-19" y="-19" width="38" height="38" clip-path="url(#hub-clip)"/>
-        <g id="pointer">
-          <path d="M-8 -112 L0 -86 L8 -112 Z" fill="url(#hub-gold)" stroke="#7d1121" stroke-width="1.5" stroke-linejoin="round"/>
-          <circle cy="-117" r="10" fill="url(#hub-gold)" stroke="#7d1121" stroke-width="1.5"/>
-          <circle cy="-117" r="4.2" fill="#c8283d"/>
-        </g>
-      </svg>
+
+          <g filter="url(#mc-grain)">
+            <!-- дээд нуман чимэглэл -->
+            <path d="M34 122V92C34 66 64 62 104 58C160 52 196 4 260 4C324 4 360 52 416 58C456 62 486 66 486 92V122Z" fill="url(#mc-red)" stroke="url(#mc-goldv)" stroke-width="4"/>
+            <circle cx="260" cy="55" r="35" fill="url(#mc-gold)" stroke="#7d1121" stroke-width="2"/>
+            <circle cx="260" cy="55" r="29" fill="#f7ecd8"/>
+            <!-- их бие, алмаазан хээ, багана -->
+            <rect x="20" y="106" width="480" height="266" rx="16" fill="url(#mc-red)" stroke="url(#mc-goldv)" stroke-width="4"/>
+            <rect x="30" y="324" width="460" height="42" fill="url(#mc-harl)"/>
+            <!-- цонхны хүрээ -->
+            <rect x="40" y="120" width="440" height="200" rx="14" fill="#5a0b18" stroke="url(#mc-goldv)" stroke-width="3"/>
+            <rect x="58" y="138" width="404" height="172" rx="7" fill="#1c0609" stroke="url(#mc-goldv)" stroke-width="3"/>
+            <!-- тасалбар гарах нүх -->
+            <rect x="160" y="328" width="200" height="34" rx="9" fill="url(#mc-gold)" stroke="#7d1121" stroke-width="1.5"/>
+            <!-- суурь -->
+            <rect x="8" y="368" width="504" height="12" rx="4" fill="url(#mc-goldv)"/>
+            <rect x="0" y="379" width="520" height="21" rx="5" fill="url(#mc-teal)"/>
+            <rect x="0" y="379" width="520" height="4" fill="#e2b955"/>
+          </g>
+          <image href="/img/logo.webp" x="233" y="28" width="54" height="54" clip-path="url(#mc-logo)"/>
+          <rect id="ticket-slot" x="180" y="341" width="160" height="8" rx="4" fill="#1c0609"/>
+          <g fill="url(#mc-goldv)" font-size="25" text-anchor="middle">
+            <text x="142" y="98">Шинэ жил</text>
+            <text x="378" y="98">2027</text>
+          </g>
+
+          <path id="bulb-arch" d="M43 112V92C43 74 68 71 106 67C164 61 200 13 260 13C320 13 356 61 414 67C452 71 477 74 477 92V112" fill="none"/>
+          <path id="bulb-frame" d="M58 129H462A9 9 0 0 1 471 138V306A9 9 0 0 1 462 315H58A9 9 0 0 1 49 306V138A9 9 0 0 1 58 129Z" fill="none"/>
+          <g id="bulbs"></g>
+
+          <!-- хүрдэвчийн нэр -->
+          <g text-anchor="middle" font-size="15" fill="#4a0711">
+            <rect x="212" y="117" width="96" height="23" rx="7" fill="url(#mc-goldv)" stroke="#7d1121"/><text x="260" y="134">Азтан</text>
+          </g>
+        </svg>
+
+        <div class="reel" id="reel-name"><div class="pay"></div><div class="strip"></div></div>
+
+        <!-- хонжворын шугам: голын нүдний хүрээ, хоёр талын заагч -->
+        <svg viewBox="0 0 560 404" aria-hidden="true" style="pointer-events:none">
+          <rect x="66" y="192" width="388" height="64" rx="4" fill="none" stroke="#e2b955" stroke-width="2.5"/>
+          <path d="M46 210L68 224L46 238Z" fill="url(#mc-goldv)" stroke="#7d1121" stroke-width="1.5" stroke-linejoin="round"/>
+          <path d="M474 210L452 224L474 238Z" fill="url(#mc-goldv)" stroke="#7d1121" stroke-width="1.5" stroke-linejoin="round"/>
+        </svg>
+      </div>
 
       <div class="lk-result" id="lk-result" aria-live="assertive">
         <div id="lk-ticket"></div>
         <div>
-          <p class="lk-kicker" id="lk-result-table"></p>
           <h3 id="lk-result-name"></h3>
+          <div id="lk-result-dept"></div>
           <p id="lk-result-text"></p>
         </div>
       </div>
@@ -234,9 +339,34 @@
   </section>
 
   <button class="btn reveal-btn" id="reveal-btn" type="button" hidden>Тоолуур эхлүүлэх</button>
-  <button class="btn reveal-btn" id="lk-draw" type="button" hidden>Хүрд эргүүлэх<kbd>Space</kbd></button>
-  <button class="btn reveal-btn" id="lk-next" type="button" hidden>Ханхүү, Гүнж тодруулах ›</button>
+  <button class="btn reveal-btn" id="lk-draw" type="button" hidden>Бариул татах<kbd>Space</kbd></button>
+  <button class="btn reveal-btn" id="lk-next" type="button" hidden>Дараагийн сугалаа ›<kbd>Space</kbd></button>
+  <button class="btn reveal-btn" id="to-lucky" type="button" hidden>Азтан сугалаа ›</button>
 
+  <div class="film" id="film" hidden>
+    <video id="film-video" playsinline preload="auto"></video>
+    <div class="film-ask" id="film-ask" hidden>
+      <p id="film-ask-text"></p>
+      <button class="btn" id="film-play" type="button">Бичлэгийг эхлүүлэх</button>
+      <label class="btn" id="film-pick">Файл сонгох<input type="file" id="film-file" accept="video/*" hidden></label>
+    </div>
+  </div>
+
+  <!-- Баяр эхлэхээс өмнөх бэлтгэл: зөвхөн админаар нэвтэрсэн браузерт (screen.js) -->
+  <div class="setup" id="setup" hidden>
+    <div class="setup-card">
+      <h2>Проекторын бэлтгэл</h2>
+      <ul><li id="setup-film-1"></li><li id="setup-film-2"></li></ul>
+      <div class="row">
+        <button class="btn ghost" id="setup-sound" type="button">Дуу шалгах</button>
+        <button class="btn" id="setup-go" type="button">Дэлгэцийг эхлүүлэх</button>
+      </div>
+      <p>Бичлэгүүд бэлэн болтол интернэтээ бүү салгаарай. Товчлуур: <kbd>1</kbd> нээлтийн бичлэг, <kbd>2</kbd> тоололтын бичлэг,
+        <kbd>0</kbd> бичлэг зогсоох, <kbd>F</kbd> бүтэн дэлгэц, <kbd>Space</kbd> сугалааны бариул.</p>
+    </div>
+  </div>
+  <div class="net-dot" id="net-dot" hidden></div>
+  <p class="screen-msg" id="screen-msg" role="alert" hidden></p>
   <div class="curtains" aria-hidden="true">
     <div class="curtain left"></div>
     <div class="curtain right"></div>
@@ -257,6 +387,8 @@
   <script src="/js/tree-svg.js"></script>
   <script src="/js/tree.js"></script>
   <script src="/js/lucky.js"></script>
+  <script src="/js/film.js"></script>
+  <script src="/js/screen.js"></script>
   <script src="/js/reveal.js"></script>
 </body>
 </html>

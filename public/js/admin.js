@@ -2,12 +2,14 @@
 (function () {
   const KEY_STORE = 'shine2027-admin';
   const ROLE_LABEL = { prince: 'Ханхүү', princess: 'Гүнж' };
-  const { esc, ensureShieldClip } = Shine;
+  const { esc, ensureShieldClip, fullName } = Shine;
   const $ = (s) => document.querySelector(s);
 
   let key = localStorage.getItem(KEY_STORE) || '';
   let rows = [];
-  let departments = [];
+  let departments = []; // [{ name, abbr, color, was }] — was: серверт хадгалагдсан нэр (нэр солиход зочид дагана)
+  let deptColors = [];
+  let guestList = [];
   let counts = {};
   let settings = {};
   let pollTimer = null;
@@ -22,6 +24,8 @@
   // ---------- нэвтрэх ----------
   $('#login').addEventListener('submit', async (e) => {
     e.preventDefault();
+    // Кирилл үсгийг браузер сервер рүү илгээдэггүй: «сервертэй холбогдсонгүй» гэхийн оронд гарын хэлийг сануулна
+    if (/[^\x20-\x7e]/.test($('#pw').value)) return say($('#login-msg'), 'Нууц үг буруу байна. Гарын хэлийг англи (ENG) болгоод дахин бичнэ үү.', true);
     key = $('#pw').value;
     try {
       await loadAll();
@@ -39,7 +43,7 @@
   async function loadAll() {
     const data = await call('/api/admin/overview');
     rows = data.candidates.map((c) => ({ ...c }));
-    departments = data.departments.slice();
+    departments = data.departments.map((d) => ({ ...d, was: d.name }));
     applyOverview(data);
     renderRows();
     renderDepartments();
@@ -49,21 +53,37 @@
     pollTimer = setInterval(refreshStats, 5000);
   }
 
+  let fails = 0;
+  let asking = false;
   async function refreshStats() {
+    if (asking) return; // сул сүлжээнд хүсэлтүүд давхарлахгүй
+    asking = true;
+    const seq = applied;
     try {
-      applyOverview(await call('/api/admin/overview'));
-    } catch { /* дараагийн удаа */ }
+      const data = await call('/api/admin/overview');
+      if (seq === applied) applyOverview(data); // энэ хооронд товч дарсан бол хуучин хариуг хаяна
+      fails = 0;
+    } catch (err) {
+      fails += 1;
+      $('#offline').textContent = `Сервертэй холбогдохгүй байна — дэлгэц дээрх мэдээлэл хуучирсан байж болно. ${err.message}`;
+    }
+    asking = false;
+    $('#offline').hidden = fails < 2;
   }
+  let applied = 0;
 
   function applyOverview(data) {
+    applied += 1;
     counts = {};
     for (const role of ['prince', 'princess']) data.results[role].list.forEach((c) => { counts[c.id] = c.votes; });
     settings = data.settings;
+    deptColors = data.deptColors;
     $('#total').textContent = data.totalVoters;
     $('#s-open').checked = settings.votingOpen;
+    // ялагчид гарсан үед нээвэл сугалаа дэлгэцээс алга болж, дараа нь ч нээгдэхгүй (эхлээд «Тодруулгыг нуух»)
+    $('#s-open').disabled = settings.revealed && !settings.votingOpen;
     $('#s-ip').checked = settings.onePerIp;
     $('#reveal').textContent = settings.revealed ? 'Тодруулгыг нуух' : 'Ханхүү, Гүнж тодруулах';
-    luckyNext = data.guests.guests > 0 && data.lucky.winners === 0;
     deadline = Shine.deadlineFrom(settings.revealAt, data.now);
     if (document.activeElement !== $('#cd-min')) $('#cd-min').value = settings.countdownSeconds / 60;
     tickTimer();
@@ -71,59 +91,472 @@
     renderRunoff(data);
     renderLucky(data.lucky);
     renderGuests(data.guests);
+    film = data.film;
+    program = data.program;
+    candidateCount = data.candidates.length;
+    live = data;
+    serverOffset = data.now - Date.now();
+    renderProgram();
+    renderLive();
   }
 
+  // ---------- шууд удирдлага: цаг, дараагийн алхам, бэлэн байдал ----------
+  let live = null; // сүүлийн overview
+  let serverOffset = 0;
+  // Утас, компьютерийн цаг буруу байж болох тул серверийн цагийг Улаанбаатарын бүсээр харуулна
+  const ubFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ulaanbaatar', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const ubTime = (ms) => ubFormat.format(new Date(ms));
+  const ubNow = () => minutes(ubTime(Date.now() + serverOffset));
+
+  // Андуурч эсвэл туршиж хаасан санал хураалтыг дахин нээхийг санал болгоно. Харин тодруулахын өмнөхөн
+  // гараар хаасан (тэнцлийг урьдчилж харах) эсвэл сугалаа эхэлсэн бол дууссанд тооцно.
+  const voteOver = () => {
+    const at = minutes((program.find((p) => p.action === 'reveal') || {}).time);
+    return isDone('lucky') || (live.totalVoters > 0 && at != null && at - ubNow() <= 15);
+  };
+  // Хөтөлбөр эхлэхээс 5-аас дээш минутын өмнөх бичлэг, сугалаа бол туршилт (дуу, дүрс, машиныг шалгасан)
+  const trial = (at) => {
+    const now = Date.now() + serverOffset;
+    const begin = now - (now % 60000) - (ubNow() - minutes((program.find((p) => p.action) || {}).time) + 5) * 60000;
+    return now >= begin && Date.parse(at) < begin;
+  };
+  const drawn = () => live.lucky.draws.some((d) => !trial(d.at)); // жинхэнэ сугалаа эхэлсэн
+  const isDone = (action) => ({
+    vote: () => settings.votingOpen || settings.revealed || live.round.n > 1 || voteOver(),
+    film1: () => !!live.played[1],
+    film2: () => !!live.played[2],
+    reveal: () => settings.revealed,
+    lucky: () => settings.luckyOpen || drawn(),
+  })[action]();
+  // Тодорсон ялагчид тэнцсэн бол сугалаанаас өмнө дахин санал хураана
+  const tiedRoles = () => (settings.revealed ? ['prince', 'princess'].filter((r) => live.results[r].tied.length) : []);
+  // Дэлгэцийн дараагийн алхам: хамгийн сүүлд хийснээс хойших эхний мөр
+  function nextStep() {
+    const steps = program.filter((p) => p.action);
+    if (!steps.length) return null;
+    // тоолуур явж байхад, дахин санал хураах үед тоглуулаагүй үлдсэн бичлэгийг санал болгохгүй
+    if (settings.revealAt || ((tiedRoles().length || (live.round.n > 1 && !settings.revealed)) && !isDone('lucky'))) return steps.find((p) => p.action === 'reveal') || null;
+    const vote = steps.find((p) => p.action === 'vote');
+    if (vote && !isDone('vote')) return vote; // бичлэгийг түрүүлж тоглуулсан ч санал хураалтыг алгасахгүй
+    let last = -1;
+    steps.forEach((p, i) => { if (isDone(p.action) && !trial(live.played[p.action.slice(4)])) last = i; });
+    return steps[last + 1] || null;
+  }
+
+  // Товлосон цагаас нь эрт, давтаж, эсвэл проектор холбогдоогүй үед асууна
+  function sure(action) {
+    if (!live) return true;
+    const film = action === 'film1' || action === 'film2';
+    if (film && !live.screens.length && !confirm('Проекторын дэлгэц холбогдоогүй байна. Бичлэгийг эхлүүлэх үү?')) return false;
+    if (!settings.partyMode) return true; // туршиж байхад саад болохгүй
+    const part = film && Number(action.slice(4));
+    if (part && live.played[part]) return confirm(`Энэ бичлэг ${ubTime(Date.parse(live.played[part]))}-д тоглосон. Дахин тоглуулах уу?`);
+    const row = program.find((p) => p.action === action);
+    const at = row && minutes(row.time);
+    if (at != null && at - ubNow() > 15) return confirm(`«${row.title}» хөтөлбөрт ${/\d{1,2}:\d{2}/.exec(row.time)[0]} цагт байна, одоо ${ubTime(Date.now() + serverOffset)}. Одоо эхлүүлэх үү?`);
+    return true;
+  }
+
+  function renderLive() {
+    if (!live) return;
+    const now = ubNow();
+    $('#lv-clock').textContent = ubTime(Date.now() + serverOffset);
+    document.body.classList.toggle('party', settings.partyMode);
+    $('#lv-party').checked = settings.partyMode;
+    if (settings.votingOpen && /^Бэлэн боллоо/.test($('#lv-msg').textContent)) say($('#lv-msg'), ''); // санал хураалт нээгдсэн бол «хаалттай» гэсэн мэдээ үлдэхгүй
+
+    const screenOn = live.screens[0];
+    const playing = screenOn && screenOn.playing;
+    const start = program.map((p) => minutes(p.time));
+    const at = program.map((p, i) => i).filter((i) => start[i] != null && now >= start[i] && now < endOf(i, start));
+    let text = at.length ? `Хөтөлбөрөөр одоо: ${program[at[at.length - 1]].title}` : 'Хөтөлбөрөөр одоо: —';
+    if (film) {
+      const left = playing && playing.d ? Math.max(0, playing.d - playing.t - (Date.now() + serverOffset - screenOn.at) / 1000) : null;
+      text = `${film.part === 1 ? 'Нээлтийн' : 'Тоололтын'} бичлэг явж байна${left != null ? ` — ${Shine.clock(left * 1000)} үлдсэн` : ''}`;
+    } else if (deadline != null) text = `Тодруулга хүртэл ${Shine.clock(Math.max(0, deadline - Date.now()))}`;
+    $('#lv-now').textContent = text;
+
+    const step = nextStep();
+    const b = step && actionButton(step.action);
+    const due = step && minutes(step.time);
+    const diff = due == null ? null : due - now;
+    const when = diff == null ? '' : diff > 60 ? '' : diff > 0 ? ` — ${diff} минутын дараа` : diff === 0 ? ' — яг одоо' : ` — ${-diff} минут хоцорч байна`;
+    $('#lv-next').textContent = step ? `Дэлгэцийн дараагийн алхам: ${step.time} ${step.title}${when}`
+      : settings.luckyOpen ? `Сугалаа: машин гарч ирмэгц проектор дээр Space, эсвэл доорх «Азтан сугалах» хэсэгт «${$('#lk-draw').textContent}» дарна.` : 'Дэлгэцийн бүх алхам хийгдсэн.';
+    $('#lv-next').classList.toggle('late', diff != null && diff <= 0 && diff > -60);
+    $('#lv-go').hidden = !b || b.off;
+    if (b) { $('#lv-go').textContent = b.text; $('#lv-go').dataset.action = step.action; }
+
+    const checks = [];
+    const add = (ok, good, bad) => checks.push(`<li${ok ? '' : ' class="bad"'}>${esc(ok ? good : bad)}</li>`);
+    // санал хураалтыг нээхээ мартсан эсвэл андуурч хаасан бол бүх утас хүлээсээр үлдэнэ
+    const voteAt = minutes((program.find((p) => p.action === 'vote') || {}).time);
+    // цуцлаагүй үлдсэн туршилтын азтаны утсанд алтан тасалбар, сугалааны эхэнд проектор дээр нэр нь гарна
+    if (live.lucky.draws.length && !drawn()) {
+      add(false, '', `Туршилтын ${live.lucky.draws.length} азтан үлдсэн: утсанд нь алтан тасалбар гарна. Доорх «Азтан сугалах» хэсэгт «Сүүлийн азтаныг цуцлах» дарна`);
+    }
+    if (voteAt != null && now >= voteAt && !settings.votingOpen && !settings.revealed && live.round.n === 1 && !drawn()) {
+      add(false, '', 'Санал хураалт хаалттай: зочид одоо санал өгч чадахгүй. Нээх бол доорх хөтөлбөрийн «Санал хураалт нээх» товч');
+    }
+    add(!!screenOn, 'Проекторын дэлгэц холбогдсон', 'Проекторын дэлгэц холбогдоогүй: тэр компьютерийн браузерт энд нэвтэрч, «Проекторын дэлгэц»-ийг нээнэ');
+    if (screenOn) {
+      add(live.screens.length < 2, 'Проекторын хуудас нэг цонхонд нээлттэй', `Проекторын хуудас ${live.screens.length} цонхонд нээлттэй: дуу давхцана, нэгийг нь үлдээнэ`);
+      [[1, 'Нээлтийн бичлэг'], [2, 'Тоололтын бичлэг']].forEach(([n, name]) => {
+        const r = screenOn.films[n];
+        add(r === 1, `${name} проекторт татагдсан`, r < 0 ? `${name}: сайт дээр файл алга` : `${name} татагдаж байна: ${Math.round(r * 100)}%`);
+      });
+      add(screenOn.sound && !(playing && playing.muted), 'Проекторын дуу нээлттэй', 'Проекторын дуу хаалттай: проектор дээр «Дэлгэцийг эхлүүлэх» дарна');
+      add(screenOn.full, 'Проектор бүтэн дэлгэцтэй', 'Проектор бүтэн дэлгэц биш: проектор дээр F дарна');
+    }
+    add(live.guests.guests > 0, `Зочид: ${live.guests.guests}, нэрээ сонгосон ${live.guests.linked}, санал өгсөн ${live.totalVoters}`, 'Зочдын жагсаалт хоосон байна');
+    add(!settings.onePerIp, 'IP хаягийн хязгаарлалт унтраалттай', 'IP хаягийн хязгаарлалт асаалттай: гар утасны дата ашигласан зочид санал өгч чадахгүй');
+    add(settings.partyMode, 'Баярын горим асаалттай', 'Баярын горим унтраалттай: жагсаалт, санал санамсаргүй устаж болно');
+    const html = checks.join('');
+    if ($('#lv-checks').dataset.html !== html) {
+      $('#lv-checks').dataset.html = html;
+      $('#lv-checks').innerHTML = html;
+    }
+  }
+  setInterval(renderLive, 1000);
+
+  async function runAction(btn, msgEl) {
+    const action = btn.dataset.action;
+    const b = actionButton(action);
+    if (!b || b.off || btn.disabled) return;
+    if (!b.stop && !sure(action)) return;
+    btn.disabled = true;
+    try {
+      const data = await b.run();
+      if (data) applyOverview(data);
+      say(msgEl, b.msg || '');
+      setTimeout(() => { if (msgEl.textContent === b.msg) say(msgEl, ''); }, 10000); // хуучирсан мэдээ үлдэхгүй
+    } catch (err) {
+      say(msgEl, err.message, true);
+      setTimeout(() => { if (msgEl.textContent === err.message) say(msgEl, ''); }, 15000); // холболт сэргэсний дараа хуучин алдаа үлдэхгүй
+    }
+    btn.disabled = false;
+  }
+  // Дараагийн алхмын товч дарсны дараа өөр алхам болж солигддог тул давхар даралтаас 2 секунд хамгаална
+  $('#lv-go').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    if (btn.dataset.hold) return;
+    btn.dataset.hold = '1';
+    btn.style.opacity = .4;
+    await runAction(btn, $('#lv-msg'));
+    setTimeout(() => { delete btn.dataset.hold; btn.style.opacity = ''; }, 2000); // сул сүлжээнд ч товч солигдсоноос хойш 2 секунд
+  });
+
+  // Дарсны дараа байрандаа эсрэг үйлдэл болж солигддог товчнууд (эхлүүлэх ↔ зогсоох): хоёр товшсон хүний
+  // хоёр дахь товшилт дөнгөж эхэлсэн бичлэг, тоолуур, сугалааг буцааж зогсоохгүй
+  let pressed = -1000;
+  addEventListener('click', (e) => {
+    if (!e.target.closest('#program button, #lk-stage, #cd-start, #cd-stop')) return;
+    if (e.timeStamp - pressed < 1000) e.stopPropagation();
+    else pressed = e.timeStamp;
+  }, true);
+
+  $('#lv-party').addEventListener('change', async (e) => {
+    const on = e.target.checked;
+    if (!on && !confirm('Баярын горимыг унтраах уу? Жагсаалт, санал устгах хэсгүүд нээгдэнэ.')) { e.target.checked = true; return; }
+    // туршилтын санал, азтан баярын дүнд орчихгүй
+    if (on && live.totalVoters + live.guests.linked + live.lucky.draws.length && !confirm(`Одоо ${live.totalVoters} санал, ${live.guests.linked} сонгосон нэр, ${live.lucky.draws.length} азтан бүртгэлтэй байна.\n\nТуршилтынх бол «Цуцлах» (Cancel) дараад улаан «Туршилтыг цэвэрлэж, баярт бэлтгэх» товчийг дарна уу.\n\nБүгдийг хэвээр үлдээгээд баярын горимыг асаах уу?`)) { e.target.checked = false; return; }
+    try {
+      applyOverview(await call('/api/admin/party-mode', { method: 'POST', body: { on } }));
+      say($('#lv-msg'), on ? 'Баярын горим аслаа.' : 'Баярын горим унтарлаа.');
+    } catch (err) {
+      e.target.checked = !on;
+      say($('#lv-msg'), err.message, true);
+    }
+  });
+  $('#lv-prepare').addEventListener('click', async () => {
+    if (!confirm(`УСТАНА: ${live.totalVoters} хүний санал, ${live.guests.linked} сонгосон нэр, ${live.lucky.draws.length} азтан. Баяр эхэлсэн бол «Цуцлах» (Cancel) дарна уу!\n\nТуршилтын энэ бүхнийг устгаж, санал хураалтыг хаагаад баярын горимыг асаах уу? Зочид, нэр дэвшигч, хөтөлбөр хэвээр үлдэнэ. Буцаах боломжгүй.`)) return;
+    try {
+      applyOverview(await call('/api/admin/party-prepare', { method: 'POST' }));
+      say($('#lv-msg'), 'Бэлэн боллоо. Санал хураалт хаалттай — 19:00 цагт «Санал хураалт нээх» дарна.');
+    } catch (err) {
+      say($('#lv-msg'), err.message, true);
+    }
+  });
+
+  // ---------- баярын хөтөлбөр ----------
+  // Мөрийн товч: бичлэг тоглуулах, ханхүү гүнжийн тоолуур, сугалааны машин
+  let program = [];
+  let film = null;
+  let programDirty = false;
+  let candidateCount = 0;
+  const ACTIONS = { vote: 'Санал', film1: 'Бичлэг 1', film2: 'Бичлэг 2', reveal: 'Тодруулга', lucky: 'Сугалаа' };
+  function actionButton(action) {
+    if (action === 'vote') {
+      if (settings.votingOpen) return { text: '✓ Санал хураалт нээлттэй', off: true };
+      return { text: 'Санал хураалт нээх', off: settings.revealed || !candidateCount, msg: 'Санал хураалт нээгдлээ.',
+        run: async () => { await call('/api/admin/settings', { method: 'POST', body: { votingOpen: true } }); return call('/api/admin/overview'); } };
+    }
+    if (action === 'film1' || action === 'film2') {
+      const part = Number(action.slice(4));
+      return film && film.part === part
+        ? { text: '■ Бичлэгийг зогсоох', stop: true, run: () => call('/api/admin/film', { method: 'POST', body: { part: 0 } }), msg: 'Бичлэгийг зогсоолоо.' }
+        : { text: part === 1 ? '▶ Нээлтийн бичлэг' : '▶ Тоололтын бичлэг', off: !!film,
+          run: () => call('/api/admin/film', { method: 'POST', body: { part } }), msg: 'Бичлэг проектор дээр эхэлж байна.' };
+    }
+    if (action === 'reveal') {
+      const tied = tiedRoles();
+      if (tied.length) return { text: 'Тэнцсэн: дахин санал хураах', run: () => startRunoff(tied) };
+      if (settings.revealed) return { text: '✓ Тодорсон', off: true };
+      if (deadline != null) return { text: 'Тоолуур явж байна', off: true };
+      return { text: 'Тодруулах тоолуур эхлүүлэх', run: startCountdown };
+    }
+    if (action === 'lucky') {
+      return settings.luckyOpen
+        ? { text: '✓ Проектор дээр байна', off: true }
+        : { text: 'Сугалаа руу шилжүүлэх', off: settings.votingOpen, run: () => luckyStage(true) };
+    }
+    return null;
+  }
+  // «19:05-19:10» → эхлэх, дуусах минут. Дуусах цаггүй бол дараагийн мөр эхлэх хүртэл.
+  const minutes = (t) => { const m = /(\d{1,2}):(\d{2})/.exec(t || ''); return m ? m[1] * 60 + Number(m[2]) : null; };
+  const endOf = (i, start) => minutes(program[i].time.split(/[-–]/)[1]) ?? start.slice(i + 1).find((x) => x != null && x > start[i]) ?? start[i] + 60;
+  function renderProgram() {
+    const now = ubNow();
+    const start = program.map((p) => minutes(p.time));
+    const html = program.map((p, i) => {
+      const end = start[i] == null ? 0 : endOf(i, start);
+      const b = actionButton(p.action);
+      return `<li class="${start[i] != null && now >= start[i] && now < end ? 'now' : ''}"><time>${esc(p.time)}</time>
+        <span>${esc(p.title)}${p.who || p.note ? `<small>${esc([p.who, p.note].filter(Boolean).join(' · '))}</small>` : ''}</span>
+        ${b ? `<button class="btn" type="button" data-action="${p.action}"${b.off ? ' disabled' : ''}>${b.text}</button>` : ''}</li>`;
+    }).join('') || '<li><span class="hint">Хөтөлбөр оруулаагүй байна</span></li>';
+    if ($('#program').dataset.html !== html) { // дарж байх үед товчийг дахин зурахгүй
+      $('#program').dataset.html = html;
+      $('#program').innerHTML = html;
+    }
+    if (!programDirty) {
+      $('#p-text').value = program.map((p) => [p.time, p.title, p.who, p.note, ACTIONS[p.action] || ''].join('\t').trimEnd()).join('\n');
+    }
+  }
+  $('#program').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-action]');
+    if (btn) runAction(btn, $('#p-msg'));
+  });
+
+  $('#p-text').addEventListener('input', () => { programDirty = true; });
+  // Дэлгэц багана хоосон бол гарчгаас нь таана (Excel-ийн хөтөлбөрт энэ багана байхгүй)
+  function guessAction(title) {
+    if (/^хөтлөгчийн үг/i.test(title)) return 'vote';
+    if (/нээлтийн бичлэг/i.test(title)) return 'film1';
+    if (/^оргилуун/i.test(title)) return 'film2';
+    if (/^хан ?хүү/i.test(title)) return 'reveal';
+    return /^сугалаа/i.test(title) ? 'lucky' : '';
+  }
+  function parseProgram(text) {
+    return text.split(/\r?\n/).filter((l) => l.trim()).map((line) => {
+      let cells = line.split('\t').map((c) => c.trim());
+      // эхний дугаарын багана; хоосон дугаартай мөрөнд цаг нь хоёр дахь нүдэнд байна
+      if (/^\d+$/.test(cells[0]) || (!cells[0] && /^\d{1,2}:\d{2}/.test(cells[1] || ''))) cells = cells.slice(1);
+      const [time = '', title = '', who = '', note = '', screen = ''] = cells;
+      const named = Object.keys(ACTIONS).find((k) => ACTIONS[k].toLowerCase() === screen.toLowerCase());
+      return {
+        time: time.replace(/(\d{1,2}:\d{2}):\d{2}/g, '$1'), title, who,
+        note: named ? note : [note, screen].filter(Boolean).join(' · '), action: named || guessAction(title),
+      };
+    }).filter((p) => p.title && p.title !== 'Хөтөлбөр');
+  }
+  $('#p-save').addEventListener('click', async () => {
+    const items = parseProgram($('#p-text').value);
+    if (!items.length && !confirm('Хөтөлбөр хоосон байна. Устгах уу?')) return;
+    try {
+      const data = await call('/api/admin/program', { method: 'PUT', body: { program: items } });
+      programDirty = false;
+      applyOverview(data);
+      say($('#p-msg'), `Хөтөлбөрийг хадгаллаа — ${data.program.length} мөр.`);
+    } catch (err) {
+      say($('#p-msg'), err.message, true);
+    }
+  });
+
   // ---------- азтан сугалах ----------
-  // Ганц азтан: тодорсны дараа эргүүлэх товч нуугдаж, азтаны нэр харагдана
+  // Ганц азтан: тодорсны дараа бариулын товч нуугдаж, азтаны нэр харагдана
   function renderLucky(l) {
     const w = l.current;
-    $('#lk-eligible').textContent = l.guests;
+    const landed = w ? Shine.deadlineFrom(w.at, l.now) : 0;
+    const done = landed <= Date.now();
+    // машин эргэж байхад азтан хэн болохыг тоо, хүснэгтээр ч урьдчилж мэдэгдэхгүй
+    $('#lk-eligible').textContent = done ? l.eligible : w.of;
     $('#lk-winner').hidden = !w;
     if (w) {
-      const done = Shine.deadlineFrom(w.at, l.now) <= Date.now();
       $('#lk-winner-name').textContent = done ? w.name : '…';
-      $('#lk-winner-table').textContent = done ? `Азтан · Ширээ ${w.table}${w.claimed ? ' · утсаа холбосон' : ''}` : 'хүрд эргэж байна';
+      $('#lk-winner-note').textContent = done
+        ? `Азтан${w.dept ? ` · ${w.dept}` : ''}${w.claimed ? ' · утсаа холбосон' : ''}` : 'сугалаа явж байна';
     }
-    $('#lk-draw').hidden = !!w;
-    $('#lk-draw').disabled = !l.eligible;
-    $('#lk-reset').hidden = !w;
+    $('#lk-stage').textContent = settings.luckyOpen ? 'Проекторыг буцаах' : 'Проекторыг сугалаа руу шилжүүлэх';
+    $('#lk-stage').classList.toggle('ghost', !!settings.luckyOpen);
+    $('#lk-draw').hidden = !settings.luckyOpen;
+    $('#lk-draw').textContent = w ? 'Дараагийн азтаныг сугалах' : 'Бариул татах';
+    $('#lk-draw').disabled = !l.eligible || landed + 3000 > Date.now();
+    $('#lk-undo').hidden = $('#lk-reset').hidden = !w;
+    Object.assign($('#lk-undo').dataset, { id: w ? w.id : '', name: w && done ? `${w.name}: ` : '' });
+    if (!done) return;
+    $('#lk-list-box').hidden = !l.draws.length;
+    $('#lk-list').innerHTML = l.draws.map((d) => `<li>${esc(d.name)} ${Shine.deptTag(d)}</li>`).join('');
+    const pct = (x) => `${(x * 100).toFixed(1)}%`;
+    $('#lk-odds').innerHTML = l.odds.map((o) => `<tr><td>${o.dept ? `${Shine.deptTag(o)} ${esc(o.dept)}` : 'Тэнхимгүй'}</td>
+      <td>${o.people}</td><td>${o.wins || '—'}</td><td>${Math.round(o.weight * 1000) / 10}%</td><td><b>${pct(o.chance)}</b></td></tr>`).join('');
   }
 
   // ---------- зочдын жагсаалт ----------
   let guestsDirty = false;
+  // Excel-ийнхтэй ижил: тэнхим, овог, нэр — таб-аар тусгаарласан. Дутуу баганыг орхино.
+  const guestLine = (g) => (g.dept ? [g.dept, g.lastName, g.firstName] : g.lastName ? [g.lastName, g.firstName] : [g.firstName]).join('\t');
   function renderGuests(g) {
+    guestList = g.list;
     $('#g-total').textContent = g.guests;
-    $('#g-tables').textContent = g.tables;
     $('#g-linked').textContent = g.linked;
     $('#g-unlink').hidden = !g.linked;
+    renderRelease();
     // засаж байх үед 5 секунд тутмын шинэчлэл бичсэнийг дарж бичихгүй
-    if (!guestsDirty) $('#g-paste').value = g.list.map((x) => `${x.table}\t${x.name}`).join('\n');
+    if (!guestsDirty) $('#g-paste').value = g.list.map(guestLine).join('\n');
+    // тэнхим тус бүрийн товчлол, өнгө, зочдын тоо
+    const byDept = new Map();
+    g.list.forEach((x) => { if (x.dept) byDept.set(x.dept, { ...x, n: (byDept.get(x.dept) || { n: 0 }).n + 1 }); });
+    $('#g-depts').innerHTML = [...byDept.values()].map((d) => `<li>${Shine.deptTag(d)} ${esc(d.dept)} <small>${d.n}</small></li>`).join('');
+    // дутуу мэдээлэл, ялгагдахгүй зочдыг админд анхааруулна
+    const count = {};
+    g.list.forEach((x) => { const k = x.name + (x.abbr ? ` (${x.abbr})` : ''); count[k] = (count[k] || 0) + 1; });
+    const same = Object.keys(count).filter((n) => count[n] > 1);
+    const some = (list) => list.slice(0, 5).map((x) => x.name).join(', ') + (list.length > 5 ? '…' : '');
+    const noDept = g.list.filter((x) => !x.dept), noLast = g.list.filter((x) => !x.lastName);
+    const notes = [
+      noDept.length && `Тэнхимгүй ${noDept.length} зочин: ${some(noDept)}. Нэрийн доор нь товчлол, өнгө гарахгүй.`,
+      noLast.length && `Овоггүй ${noLast.length} зочин: ${some(noLast)}.`,
+      same.length && `Нэр, тэнхим нь ижил зочид: ${same.map((n) => `${n} × ${count[n]}`).join(', ')}. Азтан болоход ялгагдахгүй.`,
+    ].filter(Boolean);
+    $('#g-same').hidden = !notes.length;
+    $('#g-same').innerHTML = notes.map(esc).join('<br>');
   }
+
+  // Нэрээ сонгосон зочид: нэрийг нь чөлөөлөх товчтой
+  let releaseHtml = '';
+  function renderRelease() {
+    const q = $('#g-find').value.trim().toLowerCase();
+    const linked = guestList.filter((g) => g.linked);
+    const hits = linked.filter((g) => [g.name, `${g.firstName} ${g.lastName}`, g.dept, g.abbr].some((t) => (t || '').toLowerCase().includes(q)));
+    const html = hits.map((g) => `<li><b>${esc(g.name)}</b> ${Shine.deptTag(g)} <small>${g.voted ? 'санал өгсөн' : 'санал өгөөгүй'}</small>
+      <button class="btn ghost" type="button" data-release="${g.id}">Чөлөөлөх</button>
+      ${g.voted && settings.votingOpen && !settings.revealed ? `<button class="btn danger" type="button" data-release="${g.id}" data-drop="1">Саналыг цуцалж чөлөөлөх</button>` : ''}</li>`).join('')
+      || `<li><small>${linked.length ? 'Ийм нэр олдсонгүй.' : 'Нэрээ сонгосон зочин хараахан алга.'}</small></li>`;
+    if (html === releaseHtml) return; // 5 секунд тутмын шинэчлэл гүйлгэсэн байрлал, фокусыг алдуулахгүй
+    releaseHtml = html;
+    $('#g-release').innerHTML = html;
+  }
+  $('#g-find').addEventListener('input', renderRelease);
+  $('#g-release').addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-release]');
+    if (!btn) return;
+    const g = guestList.find((x) => x.id === btn.dataset.release);
+    const dropVote = !!btn.dataset.drop;
+    if (!g || !confirm(dropVote
+      ? `${g.name}: өгсөн саналыг цуцалж, нэрийг чөлөөлөх үү?`
+      : `${g.name}: нэрийг чөлөөлөх үү?${g.voted ? ' Өгсөн санал хэвээр үлдэнэ.' : ''}`)) return;
+    try {
+      applyOverview(await call('/api/admin/guest-release', { method: 'POST', body: { guestId: g.id, dropVote } }));
+      say($('#g-rel-msg'), `${g.name} — нэр чөлөөтэй боллоо. Зочин одоо утсаараа нэрээ сонгоно.`);
+    } catch (err) {
+      say($('#g-rel-msg'), err.message, true);
+    }
+  });
 
   $('#g-paste').addEventListener('input', () => { guestsDirty = true; });
 
+  // Мөр бүр нэг зочин: «Тэнхим, Овог, Нэр». Гарчиг мөртэй бол баганууд ямар ч дараалалтай байж болно;
+  // гарчиггүй бол тэнхимийн баганыг таньж олно (бүртгэлтэй нэр, товчлол эсвэл «… тэнхим» гэсэн үг).
+  // Дугаар, ширээний баганыг алгасна.
+  const HEADS = [
+    ['dept', /^(тэнхим|хэлтэс|алба|нэгж|баг|department|dept)(ийн нэр|ын нэр|ны нэр)?$/i],
+    ['last', /^(овог|эцэг\/эхийн нэр|last ?name|surname)$/i],
+    ['first', /^(нэр|өөрийн нэр|first ?name|name)$/i],
+    ['full', /^(овог,? ?нэр|нэрс|зочин|зочны нэр|full ?name)$/i],
+    ['skip', /^(ширээ( №| дугаар|ний дугаар)?|table|№|#|д\/д)$/i],
+  ];
+  const JUNK = /^№?\s*\d+[.)]?$|ширээ/i;
+  function splitName(text) { // «Батболд Тэмүүлэн», «О.Жишээ (Нябо)» → овог, нэр
+    text = text.replace(/\s*\([^)]*\)\s*$/, '');
+    const initial = /^(\S{1,3}\.)\s*(\S.*)$/.exec(text);
+    if (initial) return { lastName: initial[1], firstName: initial[2] };
+    const words = text.split(/\s+/).filter(Boolean);
+    const firstName = words.pop() || '';
+    return { lastName: words.join(' '), firstName };
+  }
   function parseGuests(text) {
-    const out = [];
-    text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).forEach((line, idx) => {
+    let rows = text.split(/\r?\n/).filter((l) => l.trim()).map((line) => {
       const sep = line.includes('\t') ? '\t' : line.includes(';') ? ';' : ',';
-      const cells = line.split(sep).map((c) => c.trim().replace(/^"(.*)"$/, '$1')).filter(Boolean);
-      if (idx === 0 && /ширээ|table|нэр/i.test(cells[0] || '')) return; // гарчиг мөр
-      if (cells.length < 2) return;
-      out.push({ table: cells[0].replace(/^(ширээ|table)\s*№?\s*/i, ''), name: cells.slice(1).join(' ') });
+      return line.split(sep).map((c) => c.trim().replace(/^"(.*)"$/, '$1').replace(/\s+/g, ' ').trim());
     });
-    return out;
+    if (!rows.length) return [];
+    const head = rows[0].map((c) => (HEADS.find(([, re]) => re.test(c)) || [''])[0]);
+    const col = (name) => head.indexOf(name);
+    const make = (dept, last, first) => ({ dept: dept || '', ...(last ? { lastName: last, firstName: first || '' } : splitName(first || '')) });
+    let out;
+    if (head.some(Boolean)) {
+      rows.shift();
+      const nameCol = col('first') >= 0 ? col('first') : col('full');
+      out = nameCol < 0 && col('last') < 0
+        ? parseGuestRows(rows.map((r) => r.filter((c, i) => head[i] !== 'skip')), make) // зөвхөн «Тэнхим», «№» гэх мэт гарчиг
+        : rows.map((r) => make(r[col('dept')], r[col('last')], r[nameCol]));
+    } else out = parseGuestRows(rows, make);
+    // нэр хоосон, овог бичигдсэн бол түүнийг нэр гэж үзнэ
+    return out.map((g) => (g.firstName ? g : { ...g, lastName: '', firstName: g.lastName })).filter((g) => g.firstName);
+  }
+  function parseGuestRows(rows, make) {
+    const known = new Set(departments.flatMap((d) => [d.name, d.abbr]).filter(Boolean).map((x) => x.toLowerCase()));
+    const isDept = (c) => known.has(c.toLowerCase()) || /(тэнхим|хэлтэс|алба|захиргаа|нэгж)$/i.test(c);
+    const isCode = (c) => /^[А-ЯЁӨҮA-Z]{2,6}$/.test(c);
+    rows = rows.map((r) => (r.length > 1 ? r : [r[0].replace(/^\d+[.)]\s*/, '')]));
+    // бүх нүд нь дугаар эсвэл ширээ байгаа баганыг хасна
+    let width = Math.max(0, ...rows.map((r) => r.length));
+    const junk = new Set();
+    for (let i = 0; i < width; i++) {
+      const cells = rows.map((r) => r[i]).filter(Boolean);
+      if (cells.length && cells.every((c) => JUNK.test(c))) junk.add(i);
+    }
+    rows = rows.map((r) => r.filter((c, i) => !junk.has(i)));
+    width = Math.max(0, ...rows.map((r) => r.length));
+    // тэнхимийн багана
+    const share = (i, test) => {
+      const cells = rows.map((r) => r[i]).filter(Boolean);
+      return cells.length ? cells.filter(test).length / cells.length : 0;
+    };
+    const kinds = (i) => new Set(rows.map((r) => r[i])).size;
+    const cols = Array.from({ length: width }, (_, i) => i);
+    let dept = width > 1 ? cols.filter((i) => share(i, isDept) >= 0.5).sort((a, b) => share(b, isDept) - share(a, isDept))[0] : undefined;
+    if (dept === undefined && (width > 2 || (width === 2 && cols.some((i) => share(i, (c) => c.includes(' ')) >= 0.5)))) {
+      dept = cols.filter((i) => share(i, isCode) >= 0.5).sort((a, b) => kinds(a) - kinds(b))[0];
+    }
+    if (dept === undefined && width > 2) dept = 0;
+    return rows.map((r) => {
+      let at = dept;
+      if (r.length < width) at = r.findIndex((c) => isDept(c)); // богино мөр: тэнхим эсвэл овог дутуу
+      const rest = r.filter((c, i) => i !== at);
+      const [a = '', b = ''] = rest;
+      return make(at >= 0 ? r[at] : '', rest.length > 1 ? a : '', rest.length > 1 ? b : a);
+    });
   }
 
   $('#g-save').addEventListener('click', async () => {
     const guests = parseGuests($('#g-paste').value);
     if (!guests.length && $('#g-paste').value.trim()) {
-      return say($('#g-msg'), 'Унших мөр олдсонгүй. Ширээ, нэр гэсэн хоёр баганатай эсэхийг шалгана уу.', true);
+      return say($('#g-msg'), 'Унших мөр олдсонгүй. Мөр бүрт нэг зочны нэр байх ёстой.', true);
     }
     if (!guests.length && !confirm('Жагсаалт хоосон байна. Бүх зочдыг устгах уу?')) return;
     try {
       guestsDirty = false;
-      applyOverview(await call('/api/admin/guests', { method: 'PUT', body: { guests } }));
-      say($('#g-msg'), `Хадгаллаа — ${guests.length} зочин.`);
+      const data = await call('/api/admin/guests', { method: 'PUT', body: { guests } });
+      applyOverview(data);
+      // жагсаалтад байсан шинэ тэнхимүүд доорх тэнхимүүдэд нэмэгдэнэ
+      const added = data.departments.filter((d) => !departments.some((x) => x.name === d.name || x.was === d.name));
+      departments.push(...added.map((d) => ({ ...d, was: d.name })));
+      renderDepartments();
+      if (added.length) renderRows();
+      say($('#g-msg'), `Хадгаллаа — ${guests.length} зочин.${added.length
+        ? ` Шинэ тэнхим: ${added.map((d) => `${d.name} (${d.abbr})`).join(', ')}. Товчлол, өнгийг доорх «Тэнхимүүд» хэсэгт засна.` : ''}`);
     } catch (err) {
       guestsDirty = true;
       say($('#g-msg'), err.message, true);
@@ -131,12 +564,26 @@
   });
 
   $('#g-unlink').addEventListener('click', async () => {
-    if (!confirm('Бүх зочны утасны холболтыг цэвэрлэх үү? Зочид ширээ, нэрээ дахин сонгох хэрэгтэй болно.')) return;
+    if (!confirm('Бүх зочны утасны холболтыг цэвэрлэх үү? Зочид нэрээ дахин сонгох хэрэгтэй болно.')) return;
     try {
       applyOverview(await call('/api/admin/claims-clear', { method: 'POST' }));
       say($('#g-msg'), 'Утасны холболтыг цэвэрлэлээ.');
     } catch (err) {
       say($('#g-msg'), err.message, true);
+    }
+  });
+
+  async function luckyStage(open) {
+    const data = await call('/api/admin/lucky-stage', { method: 'POST', body: { open } });
+    say($('#lk-msg'), open ? 'Проектор сугалааны машин руу шилжиж байна. Машин гарч ирмэгц «Бариул татах» дарна.' : 'Проектор буцлаа.');
+    return data;
+  }
+  $('#lk-stage').addEventListener('click', async () => {
+    if (!settings.luckyOpen && !sure('lucky')) return;
+    try {
+      applyOverview(await luckyStage(!settings.luckyOpen));
+    } catch (err) {
+      say($('#lk-msg'), err.message, true);
     }
   });
 
@@ -146,35 +593,41 @@
     try {
       const l = await call('/api/admin/lucky-draw', { method: 'POST' });
       renderLucky(l);
-      say($('#lk-msg'), 'Хүрд эргэж байна — проектор дээр харагдана.');
+      say($('#lk-msg'), 'Машин эргэж байна — проектор дээр харагдана.');
     } catch (err) {
       say($('#lk-msg'), err.message, true);
     } finally {
-      setTimeout(refreshStats, 18500); // хоёр шаттай хүрд дуусахад товч дахин идэвхжинэ
+      setTimeout(refreshStats, 12300); // азтан тодроод (~9 + 3 секунд) товч дахин идэвхжинэ
     }
   });
 
-  $('#lk-reset').addEventListener('click', async () => {
-    if (!confirm('Тодорсон азтаныг цуцлах уу? Хүрдийг дахин эргүүлж шинэ азтан сонгох боломжтой болно. Энэ үйлдлийг буцаах боломжгүй.')) return;
+  const cancelLucky = (path, question, done) => async (e) => {
+    const { id, name = '' } = e.currentTarget.dataset;
+    if (!confirm(name + question)) return;
+    say($('#lk-msg'), 'Цуцалж байна…');
     try {
-      renderLucky(await call('/api/admin/lucky-reset', { method: 'POST' }));
-      say($('#lk-msg'), 'Азтаныг цуцаллаа. Хүрдийг дахин эргүүлж болно.');
+      renderLucky(await call(path, { method: 'POST', body: { id } }));
+      say($('#lk-msg'), done);
     } catch (err) {
       say($('#lk-msg'), err.message, true);
     }
-  });
+  };
+  $('#lk-undo').addEventListener('click', cancelLucky('/api/admin/lucky-undo',
+    'Сүүлийн азтаныг цуцлах уу? Нэр нь сугалаанд буцаж орно, тэнхимийнх нь боломж өмнөх хэмжээндээ буцна.', 'Сүүлийн азтаныг цуцаллаа.'));
+  $('#lk-reset').addEventListener('click', cancelLucky('/api/admin/lucky-reset',
+    'БҮХ азтаныг цуцлаад эхнээс нь эхлэх үү? Энэ үйлдлийг буцаах боломжгүй.', 'Бүх азтаныг цуцаллаа. Сугалаа эхнээсээ эхэлнэ.'));
 
   // ---------- тоолуур ----------
   let deadline = null;
-  let luckyNext = false; // тоолуур дуусахад хүрд эргэнэ (шууд тодрохгүй)
+
   function tickTimer() {
     const running = deadline != null;
     const left = running ? Math.max(0, deadline - Date.now()) : 0;
     $('#cd-left').textContent = running ? Shine.clock(left) : '—';
     $('#cd-label').textContent = running
-      ? (luckyNext ? 'үлдсэн — дуусахад санал хураалт хаагдаж, хүрд эргэнэ' : 'үлдсэн — дуусахад ялагчид автоматаар тодорно')
+      ? 'үлдсэн — дуусахад ялагчид автоматаар тодорно'
       : settings.revealed ? 'ялагчид тодорсон' : 'тоолуур эхлээгүй';
-    $('#cd-start').hidden = running;
+    $('#cd-start').hidden = running || settings.revealed;
     $('#cd-stop').hidden = !running;
     if (running && left === 0) {
       deadline = null;
@@ -188,19 +641,23 @@
     if (!Number.isFinite(seconds) || seconds < 10) return say($('#ctrl-msg'), 'Хугацаа хамгийн багадаа 10 секунд байна.', true);
     try {
       await call('/api/admin/settings', { method: 'POST', body: { countdownSeconds: seconds } });
-      say($('#ctrl-msg'), `Тоолуурын хугацаа: ${Shine.clock(seconds * 1000)}.`);
+      say($('#ctrl-msg'), `Тоолуурын хугацаа: ${Shine.clock(seconds * 1000)}.${deadline != null ? ' Одоо явж буй тоолуур өөрчлөгдөхгүй.' : ''}`);
     } catch (err) {
       say($('#ctrl-msg'), err.message, true);
     }
   });
 
+  async function startCountdown() {
+    const seconds = Math.round(parseFloat($('#cd-min').value) * 60);
+    if (Number.isFinite(seconds) && seconds >= 10) {
+      await call('/api/admin/settings', { method: 'POST', body: { countdownSeconds: seconds } });
+    }
+    return call('/api/admin/countdown', { method: 'POST' });
+  }
   $('#cd-start').addEventListener('click', async () => {
+    if (!sure('reveal')) return;
     try {
-      const seconds = Math.round(parseFloat($('#cd-min').value) * 60);
-      if (Number.isFinite(seconds) && seconds >= 10) {
-        await call('/api/admin/settings', { method: 'POST', body: { countdownSeconds: seconds } });
-      }
-      applyOverview(await call('/api/admin/countdown', { method: 'POST' }));
+      applyOverview(await startCountdown());
       say($('#ctrl-msg'), 'Тоолуур эхэллээ. Хугацаа дуусахад ялагчид автоматаар тодорно.');
     } catch (err) {
       say($('#ctrl-msg'), err.message, true);
@@ -227,12 +684,15 @@
         : '';
       return `<div><h2>${ROLE_LABEL[role]}${roundNote}</h2>${tieNote}${items.map((c) => `
         <div class="bar-row">
-          <span class="label" title="${esc(c.department)}">${esc(c.lastName)} ${esc(c.firstName)}</span>
+          <span class="label" title="${esc(c.department)}">${esc(fullName(c))}</span>
           <span class="bar"><i style="width:${(c.votes / max) * 100}%"></i></span>
           <b>${c.votes}</b>
         </div>`).join('') || '<p class="hint">Нэр дэвшигч алга</p>'}</div>`;
     });
-    $('#results').innerHTML = html.join('');
+    const box = $('#results');
+    const at = [...box.children].map((x) => x.scrollTop); // 5 секунд тутмын шинэчлэл гүйлгэсэн байрлалыг алдуулахгүй
+    box.innerHTML = html.join('');
+    [...box.children].forEach((x, i) => { x.scrollTop = at[i] || 0; });
   }
 
   // Санал тэнцсэн үед зөвхөн тэнцсэн нэр дэвшигчдийн дунд дахин санал хураах
@@ -240,7 +700,7 @@
     const box = $('#runoff');
     const tied = ['prince', 'princess'].filter((r) => data.results[r].tied.length);
     const parts = [];
-    if (data.round.n > 1) {
+    if (data.round.n > 1 && data.settings.votingOpen) { // дууссан шатыг цуцалбал тодорсон ялагч устна
       const roles = Object.keys(data.round.roles).map((r) => ROLE_LABEL[r]).join(', ');
       parts.push(`<p>Одоо <b>${data.round.n}-р шат</b> явагдаж байна: ${roles} — зөвхөн тэнцсэн нэр дэвшигчдийн дунд дахин санал хураалт.</p>
         <button class="btn ghost" type="button" data-runoff-cancel>Энэ шатыг цуцлах</button>`);
@@ -257,7 +717,7 @@
     box.dataset.sig = sig;
     box.hidden = !parts.length;
     box.innerHTML = parts.join('');
-    box.querySelectorAll('[data-runoff]').forEach((btn) => btn.addEventListener('click', () => startRunoff(btn.dataset.runoff.split(','))));
+    box.querySelectorAll('[data-runoff]').forEach((btn) => btn.addEventListener('click', () => startRunoff(btn.dataset.runoff.split(',')).catch(() => {})));
     const cancel = box.querySelector('[data-runoff-cancel]');
     if (cancel) cancel.addEventListener('click', cancelRunoff);
   }
@@ -270,6 +730,7 @@
       say($('#ctrl-msg'), `Дахин санал хураалт эхэллээ (${names}).`);
     } catch (err) {
       say($('#ctrl-msg'), err.message, true);
+      throw err; // том товчноос эхлүүлсэн бол runAction алдааг товчны дэргэд харуулна
     }
   }
 
@@ -277,7 +738,7 @@
     if (!confirm('Энэ шатыг цуцлах уу? Энэ шатанд өгсөн саналууд устна.')) return;
     try {
       applyOverview(await call('/api/admin/runoff-cancel', { method: 'POST' }));
-      say($('#ctrl-msg'), 'Дахин санал хураалтыг цуцаллаа.');
+      say($('#ctrl-msg'), 'Дахин санал хураалтыг цуцаллаа. Санал хураалт хаалттай, өмнөх шатны дүн хэвээр.');
     } catch (err) {
       say($('#ctrl-msg'), err.message, true);
     }
@@ -295,13 +756,20 @@
     }
   }
 
-  $('#s-open').addEventListener('change', (e) =>
-    setSetting({ votingOpen: e.target.checked }, e.target.checked ? 'Санал хураалт нээгдлээ.' : 'Санал хураалт хаагдлаа.'));
+  $('#s-open').addEventListener('change', (e) => {
+    const on = e.target.checked;
+    if (settings.partyMode && !on && !confirm(`Санал хураалтыг хаах уу? Зочид санал өгч чадахгүй болно.${deadline != null ? ' Тоолуур мөн зогсож, ялагчид өөрөө тодрохгүй.' : ''}`)) { e.target.checked = true; return; }
+    if (on && !sure('vote')) { e.target.checked = false; return; }
+    setSetting({ votingOpen: e.target.checked }, e.target.checked ? 'Санал хураалт нээгдлээ.' : 'Санал хураалт хаагдлаа.');
+  });
   $('#s-ip').addEventListener('change', (e) =>
     setSetting({ onePerIp: e.target.checked }, e.target.checked ? 'Нэг IP хаягаас нэг л санал авна.' : 'IP хаягийн хязгаарлалт унтарлаа.'));
 
   $('#reveal').addEventListener('click', () => {
     const on = !settings.revealed;
+    if (!confirm(on
+      ? 'Ханхүү, Гүнжийг тоолуургүйгээр ШУУД тодруулах уу? Санал хураалт хаагдаж, ялагчид проектор болон бүх утсан дээр гарна.'
+      : 'Тодруулгыг нуух уу? Проектор эхний дэлгэц рүү буцна.')) return;
     const patch = on ? { revealed: true, votingOpen: false } : { revealed: false };
     setSetting(patch, on ? 'Ялагчид тодорлоо! Санал хураалт хаагдсан.' : 'Тодруулгыг нууллаа.');
   });
@@ -365,7 +833,8 @@
 
   // ---------- тэнхимүүд ----------
   function deptOptions(selected) {
-    const list = selected && !departments.includes(selected) ? [...departments, selected] : departments;
+    const names = departments.map((d) => d.name);
+    const list = selected && !names.includes(selected) ? [...names, selected] : names;
     return `<option value="">— Тэнхим сонгох —</option>` + list.map((d) =>
       `<option value="${esc(d)}"${d === selected ? ' selected' : ''}>${esc(d)}</option>`).join('');
   }
@@ -377,28 +846,48 @@
       return;
     }
     box.innerHTML = departments.map((d, i) => {
-      const n = rows.filter((r) => r.department === d).length;
+      const n = rows.filter((r) => r.department === d.name).length;
+      const g = guestsIn(d);
       return `<li class="dept-chip">
-        <span>${esc(d)}</span><small>${n} нэр дэвшигч</small>
-        <button class="icon-btn" type="button" data-rename="${i}" title="Нэр солих" aria-label="${esc(d)} — нэр солих">✎</button>
-        <button class="icon-btn" type="button" data-remove="${i}" title="Устгах" aria-label="${esc(d)} — устгах">×</button>
+        <input type="color" data-color="${i}" value="${esc(d.color)}" title="Өнгө" aria-label="${esc(d.name)} — өнгө">
+        <input type="text" data-abbr="${i}" value="${esc(d.abbr)}" maxlength="8" placeholder="авто" title="Товчлол" aria-label="${esc(d.name)} — товчлол">
+        <span>${esc(d.name)}</span><small>${n} нэр дэвшигч${g ? `, ${g} зочин` : ''}</small>
+        <button class="icon-btn" type="button" data-rename="${i}" title="Нэр солих" aria-label="${esc(d.name)} — нэр солих">✎</button>
+        <button class="icon-btn" type="button" data-remove="${i}" title="Устгах" aria-label="${esc(d.name)} — устгах">×</button>
       </li>`;
     }).join('');
+    const paint = (i) => {
+      const abbr = box.querySelector(`[data-abbr="${i}"]`);
+      abbr.style.background = departments[i].color;
+      abbr.style.color = Shine.inkOn(departments[i].color);
+    };
+    departments.forEach((d, i) => paint(i));
+    box.querySelectorAll('[data-color]').forEach((inp) => inp.addEventListener('input', () => {
+      departments[+inp.dataset.color].color = inp.value;
+      paint(+inp.dataset.color);
+      dirty();
+    }));
+    box.querySelectorAll('[data-abbr]').forEach((inp) => inp.addEventListener('input', () => {
+      departments[+inp.dataset.abbr].abbr = inp.value.trim().toUpperCase();
+      dirty();
+    }));
     box.querySelectorAll('[data-remove]').forEach((b) => b.addEventListener('click', () => {
       const d = departments[+b.dataset.remove];
-      const used = rows.filter((r) => r.department === d).length;
-      if (used) return say($('#dept-msg'), `«${d}»-д ${used} нэр дэвшигч бүртгэлтэй тул эхлээд тэднийг өөр тэнхимд шилжүүлнэ үү.`, true);
+      const used = rows.filter((r) => r.department === d.name).length;
+      if (used) return say($('#dept-msg'), `«${d.name}»-д ${used} нэр дэвшигч бүртгэлтэй тул эхлээд тэднийг өөр тэнхимд шилжүүлнэ үү.`, true);
+      if (guestsIn(d)) return say($('#dept-msg'), `«${d.name}»-д ${guestsIn(d)} зочин бүртгэлтэй тул эхлээд зочдын жагсаалтад тэнхимийг нь солино уу.`, true);
       departments.splice(+b.dataset.remove, 1);
       renderDepartments();
       renderRows();
       dirty();
     }));
     box.querySelectorAll('[data-rename]').forEach((b) => b.addEventListener('click', () => {
-      const old = departments[+b.dataset.rename];
-      const name = (prompt('Тэнхимийн шинэ нэр', old) || '').trim();
+      const d = departments[+b.dataset.rename];
+      const old = d.name;
+      const name = (prompt('Тэнхимийн шинэ нэр', old) || '').replace(/\s+/g, ' ').trim();
       if (!name || name === old) return;
-      if (departments.includes(name)) return say($('#dept-msg'), `«${name}» тэнхим аль хэдийн байна.`, true);
-      departments[+b.dataset.rename] = name;
+      if (departments.some((x) => x.name === name)) return say($('#dept-msg'), `«${name}» тэнхим аль хэдийн байна.`, true);
+      d.name = name;
       rows.forEach((r) => { if (r.department === old) r.department = name; });
       renderDepartments();
       renderRows();
@@ -406,10 +895,14 @@
     }));
   }
 
+  const guestsIn = (d) => guestList.filter((g) => d.was && g.dept === d.was).length;
+
   function addDepartment(name) {
-    name = String(name || '').trim();
-    if (!name || departments.includes(name)) return false;
-    departments.push(name);
+    name = String(name || '').replace(/\s+/g, ' ').trim();
+    if (!name || departments.some((d) => d.name === name)) return false;
+    const used = departments.map((d) => d.color);
+    const color = deptColors.find((c) => !used.includes(c)) || deptColors[departments.length % deptColors.length];
+    departments.push({ name, abbr: '', color }); // товчлолыг хадгалахад сервер бүрдүүлнэ
     return true;
   }
 
@@ -419,7 +912,7 @@
     if (!name) return;
     if (!addDepartment(name)) return say($('#dept-msg'), `«${name}» тэнхим аль хэдийн байна.`, true);
     $('#dept-name').value = '';
-    say($('#dept-msg'), `«${name}» нэмэгдлээ.`);
+    say($('#dept-msg'), `«${name}» нэмэгдлээ. Товчлолыг нь бичээд «Тэнхимүүдийг хадгалах» дарна уу (хоосон бол автоматаар бүрдэнэ).`);
     renderDepartments();
     renderRows();
     dirty();
@@ -434,12 +927,16 @@
     }));
 
   async function save() {
+    const abbrs = departments.map((d) => d.abbr).filter(Boolean);
+    const twice = abbrs.find((a, i) => abbrs.indexOf(a) !== i);
+    if (twice) throw new Error(`«${twice}» товчлол хоёр тэнхимд давхардсан байна. Тэнхим бүрт өөр товчлол өгнө үү.`);
     const missing = rows.filter((r) => !String(r.firstName || '').trim()).length;
     const noDept = rows.filter((x) => String(x.firstName || '').trim() && !x.department).length;
     const r = await call('/api/admin/candidates', { method: 'PUT', body: { candidates: rows, departments } });
     rows = r.candidates.map((c) => ({ ...c }));
-    departments = r.departments.slice();
+    departments = r.departments.map((d) => ({ ...d, was: d.name }));
     applyOverview(r);
+    say($('#dept-msg'), '');
     renderRows();
     renderDepartments();
     if (noDept) {
@@ -451,6 +948,9 @@
   }
 
   $('#save').addEventListener('click', () => save().catch((err) => say($('#save-msg'), err.message, true)));
+  $('#dept-save').addEventListener('click', () => save()
+    .then(() => say($('#dept-msg'), 'Тэнхимүүдийг хадгаллаа.'))
+    .catch((err) => say($('#dept-msg'), err.message, true)));
 
   // Зургийг 5:6 харьцаагаар тайрч, жижигрүүлээд илгээнэ
   async function uploadPhoto(row, file) {
@@ -522,5 +1022,20 @@
     dirty();
   });
 
-  if (key) loadAll().catch(() => { localStorage.removeItem(KEY_STORE); key = ''; });
+  // Хуудас ачаалах мөчид сүлжээ тасарсан бол нэвтрэлтийг мартахгүй, холбогдтол дахин оролдоно
+  (async function resume() {
+    while (key && $('#panel').hidden) {
+      try {
+        await loadAll();
+      } catch (err) {
+        if (err.status === 401) { // нууц үг солигдсон
+          localStorage.removeItem(KEY_STORE);
+          key = '';
+          return;
+        }
+        say($('#login-msg'), `${err.message}. Дахин холбогдож байна…`, true);
+        await new Promise((done) => setTimeout(done, 3000));
+      }
+    }
+  })();
 })();
