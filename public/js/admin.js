@@ -474,9 +474,42 @@
     ['last', /^(овог|эцэг\/эхийн нэр|last ?name|surname)$/i],
     ['first', /^(нэр|өөрийн нэр|first ?name|name)$/i],
     ['full', /^(овог,? ?нэр|нэрс|зочин|зочны нэр|full ?name)$/i],
+    ['role', /^(төрөл|хүйс|gender|sex|role)/i],
     ['skip', /^(ширээ( №| дугаар|ний дугаар)?|table|№|#|д\/д)$/i],
   ];
   const JUNK = /^№?\s*\d+[.)]?$|ширээ/i;
+  const headOf = (c) => (HEADS.find(([, re]) => re.test(c)) || [''])[0];
+  // Гарчиг мөр: хүснэгтийн дээр «Шинэ жилийн жагсаалт» гэх мэт мөр байвал түүнийг алгасаж олно
+  const headRow = (rows) => rows.slice(0, 10).findIndex((r) => r.filter(headOf).length > 1);
+
+  // Ханхүү/Гүнж, хүйс → төрөл. Нэг үсгийг (Х, Г) зөвхөн төрлийн баганад зөвшөөрнө: «Г» нь овгийн үсэг байж болно
+  function roleOf(cell, letters) {
+    const c = cell.toLowerCase().replace(/\.$/, '');
+    if (/^(гүнж|эмэгтэй)|^(эм|princess|female|girl)$/.test(c) || (letters && /^[гf]$/.test(c))) return 'princess';
+    if (/^(ханхүү|эрэгтэй)|^(эр|prince|male|boy)$/.test(c) || (letters && /^[хm]$/.test(c))) return 'prince';
+    return '';
+  }
+
+  // Excel, CSV файлыг уншиж, буулгасантай адил текст болгож талбарт нь тавина
+  function fileInto(input, area, msg, next) {
+    input.addEventListener('change', async () => {
+      const f = input.files[0];
+      input.value = '';
+      if (!f) return;
+      say(msg, 'Файлыг уншиж байна…');
+      try {
+        const [first, ...rest] = await ShineSheet.read(f);
+        const rows = first.rows.slice(Math.max(0, headRow(first.rows)));
+        area.value = rows.map((r) => r.join('\t')).join('\n');
+        area.dispatchEvent(new Event('input'));
+        say(msg, `«${f.name}» уншигдлаа. ${rest.length
+          ? `Зөвхөн «${first.name}» хуудсыг авсан, ${rest.map((s) => `«${s.name}»`).join(', ')} хуудсыг авсангүй. ` : ''}${next}`, rest.length > 0);
+      } catch (err) {
+        say(msg, err.message || 'Файлыг уншиж чадсангүй', true);
+      }
+    });
+  }
+
   function splitName(text) { // «Батболд Тэмүүлэн», «О.Жишээ (Нябо)» → овог, нэр
     text = text.replace(/\s*\([^)]*\)\s*$/, '');
     const initial = /^(\S{1,3}\.)\s*(\S.*)$/.exec(text);
@@ -486,12 +519,9 @@
     return { lastName: words.join(' '), firstName };
   }
   function parseGuests(text) {
-    let rows = text.split(/\r?\n/).filter((l) => l.trim()).map((line) => {
-      const sep = line.includes('\t') ? '\t' : line.includes(';') ? ';' : ',';
-      return line.split(sep).map((c) => c.trim().replace(/^"(.*)"$/, '$1').replace(/\s+/g, ' ').trim());
-    });
+    const rows = ShineSheet.split(text);
     if (!rows.length) return [];
-    const head = rows[0].map((c) => (HEADS.find(([, re]) => re.test(c)) || [''])[0]);
+    const head = rows[0].map(headOf);
     const col = (name) => head.indexOf(name);
     const make = (dept, last, first) => ({ dept: dept || '', ...(last ? { lastName: last, firstName: first || '' } : splitName(first || '')) });
     let out;
@@ -499,7 +529,7 @@
       rows.shift();
       const nameCol = col('first') >= 0 ? col('first') : col('full');
       out = nameCol < 0 && col('last') < 0
-        ? parseGuestRows(rows.map((r) => r.filter((c, i) => head[i] !== 'skip')), make) // зөвхөн «Тэнхим», «№» гэх мэт гарчиг
+        ? parseGuestRows(rows.map((r) => r.filter((c, i) => head[i] !== 'skip' && head[i] !== 'role')), make) // зөвхөн «Тэнхим», «№» гэх мэт гарчиг
         : rows.map((r) => make(r[col('dept')], r[col('last')], r[nameCol]));
     } else out = parseGuestRows(rows, make);
     // нэр хоосон, овог бичигдсэн бол түүнийг нэр гэж үзнэ
@@ -515,7 +545,7 @@
     const junk = new Set();
     for (let i = 0; i < width; i++) {
       const cells = rows.map((r) => r[i]).filter(Boolean);
-      if (cells.length && cells.every((c) => JUNK.test(c))) junk.add(i);
+      if (cells.length && (cells.every((c) => JUNK.test(c)) || cells.every((c) => roleOf(c)))) junk.add(i);
     }
     rows = rows.map((r) => r.filter((c, i) => !junk.has(i)));
     width = Math.max(0, ...rows.map((r) => r.length));
@@ -983,34 +1013,49 @@
   }
 
   // ---------- Excel / CSV-ээс оруулах ----------
+  // Гарчиг мөртэй бол багана ямар ч дараалалтай байж болно. Гарчиггүй бол: (Төрөл,) Тэнхим, Овог, Нэр —
+  // төрөл/хүйсийн нүд хаана ч байсан таньж авна. noRole: төрөл нь танигдаагүй мөрийн тоо.
   function parseTable(text, defaultRole) {
+    let rows = ShineSheet.split(text);
+    const h = headRow(rows);
+    const head = h < 0 ? [] : rows[h].map(headOf);
+    const col = (name) => head.indexOf(name);
+    const name = col('first') >= 0 ? col('first') : col('full');
+    if (h >= 0) rows = rows.slice(h + 1);
+    else if (rows.length && rows[0].some((c) => headOf(c))) rows.shift();
     const out = [];
-    const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-    lines.forEach((line, idx) => {
-      const sep = line.includes('\t') ? '\t' : line.includes(';') ? ';' : ',';
-      let cells = line.split(sep).map((c) => c.trim().replace(/^"(.*)"$/, '$1'));
-      if (idx === 0 && cells.some((c) => /тэнхим|овог|^нэр$|төрөл/i.test(c))) return; // гарчиг мөр
-      let role = defaultRole;
-      const first = (cells[0] || '').toLowerCase();
-      if (/ханх|prince|^х$/.test(first)) { role = 'prince'; cells = cells.slice(1); }
-      else if (/гүнж|princess|^г$/.test(first)) { role = 'princess'; cells = cells.slice(1); }
+    let noRole = 0;
+    for (const r of rows) {
+      let role = '';
       let department = '', lastName = '', firstName = '';
-      if (cells.length >= 3) [department, lastName, firstName] = cells;
-      else if (cells.length === 2) [lastName, firstName] = cells;
-      else firstName = cells[0] || '';
-      if (firstName) out.push({ role, department, lastName, firstName, photo: '' });
-    });
-    return out;
+      if (name >= 0) {
+        role = r.map((c, i) => (head[i] === 'role' ? roleOf(c, true) : '')).find(Boolean) || '';
+        department = r[col('dept')] || '';
+        firstName = r[name] || '';
+        if (col('last') >= 0) lastName = r[col('last')] || '';
+        else ({ lastName, firstName } = splitName(firstName)); // «Овог нэр» нэг баганад
+      } else {
+        const cells = r.filter((c, i) => head[i] !== 'skip');
+        if (cells.length > 1 && JUNK.test(cells[0])) cells.shift(); // мөрийн дугаар
+        const at = roleOf(cells[0], cells.length > 1) ? 0 : cells.findIndex((c) => roleOf(c));
+        if (at >= 0) role = roleOf(cells.splice(at, 1)[0], true);
+        while (cells.length && !cells[cells.length - 1]) cells.pop();
+        if (cells.length >= 3) [department, lastName, firstName] = cells;
+        else if (cells.length === 2) [lastName, firstName] = cells;
+        else firstName = cells[0] || '';
+      }
+      if (!firstName) continue;
+      if (!role) noRole += 1;
+      out.push({ role: role || defaultRole, department, lastName, firstName, photo: '' });
+    }
+    return { rows: out, noRole };
   }
 
-  $('#csv').addEventListener('change', async (e) => {
-    const f = e.target.files[0];
-    if (f) $('#paste').value = await f.text();
-    e.target.value = '';
-  });
+  fileInto($('#csv'), $('#paste'), $('#import-msg'), 'Доорх мөрүүдийг шалгаад «Хүснэгтэд нэмэх» дарна уу.');
+  fileInto($('#g-file'), $('#g-paste'), $('#g-msg'), 'Мөрүүдийг шалгаад «Жагсаалтыг хадгалах» дарна уу.');
 
   $('#import').addEventListener('click', () => {
-    const added = parseTable($('#paste').value, $('#paste-role').value);
+    const { rows: added, noRole } = parseTable($('#paste').value, $('#paste-role').value);
     if (!added.length) return say($('#import-msg'), 'Унших мөр олдсонгүй. Тэнхим, овог, нэр гэсэн баганатай эсэхийг шалгана уу.', true);
     rows = $('#paste-replace').checked ? added : rows.concat(added);
     // хүснэгтэд байсан шинэ тэнхимүүдийг жагсаалтад автоматаар нэмнэ
@@ -1018,7 +1063,10 @@
     renderDepartments();
     renderRows();
     $('#paste').value = '';
-    say($('#import-msg'), `${added.length} мөр хүснэгтэд нэмэгдлээ${newDepts.length ? `, ${newDepts.length} шинэ тэнхим жагсаалтад орлоо` : ''}. Дээрх «Хадгалах» товчийг дарна уу.`);
+    const princes = added.filter((r) => r.role === 'prince').length;
+    const guessed = noRole && noRole < added.length; // зарим мөрийн хүйс дутуу
+    say($('#import-msg'), `${added.length} мөр (${princes} ханхүү, ${added.length - princes} гүнж) хүснэгтэд нэмэгдлээ${newDepts.length ? `, ${newDepts.length} шинэ тэнхим жагсаалтад орлоо` : ''}. ${guessed
+      ? `${noRole} мөрийн хүйс тодорхойгүй тул «${ROLE_LABEL[$('#paste-role').value]}» болгосон — дээрх хүснэгтээс шалгана уу. ` : ''}Дээрх «Хадгалах» товчийг дарна уу.`, guessed);
     dirty();
   });
 

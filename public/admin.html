@@ -126,6 +126,7 @@
     td select[data-f="department"] { width: 100%; min-width: 180px; }
     .paste-grid { display: grid; grid-template-columns: 1fr 260px; gap: 20px; align-items: start; }
     .paste-grid .side { display: grid; gap: 10px; }
+    label.btn:focus-within { outline: 2px solid var(--gold-soft); outline-offset: 2px; }
     @media (max-width: 760px) {
       .results, .paste-grid { grid-template-columns: 1fr; }
       .bar-row { grid-template-columns: 120px 1fr 40px; }
@@ -230,7 +231,7 @@
         </div>
 
         <h2 style="margin-top:28px">Зочдын жагсаалт</h2>
-        <p class="hint">Excel-ээс мөрүүдээ хуулж (Ctrl+C) энд буулгана. Багана нь: <b>Тэнхим, Овог, Нэр</b> — тэнхимийг бүтэн нэрээр эсвэл товчлолоор нь бичнэ. Гарчиг мөртэй хуулбал баганын дараалал хамаагүй. Дугаар, ширээний баганыг алгасна. Нэрийн доор тэнхимийн товчлол өнгөтэйгөө гарна; товчлол, өнгийг доорх «Тэнхимүүд» хэсэгт засна. Хадгалахад жагсаалт бүхэлдээ солигдоно — аль хэдийн утсаа холбосон зочид (нэр нь ижил бол) холбоотой хэвээр үлдэнэ. Зочид санал өгөх хуудсан дээр нэрээ сонгож утсаа холбоно.</p>
+        <p class="hint">Excel файлаа (.xlsx) сонгоно, эсвэл мөрүүдээ хуулж (Ctrl+C) энд буулгана. Багана нь: <b>Тэнхим, Овог, Нэр</b> — тэнхимийг бүтэн нэрээр эсвэл товчлолоор нь бичнэ. Гарчиг мөртэй хуулбал баганын дараалал хамаагүй. Дугаар, ширээний баганыг алгасна. Нэрийн доор тэнхимийн товчлол өнгөтэйгөө гарна; товчлол, өнгийг доорх «Тэнхимүүд» хэсэгт засна. Хадгалахад жагсаалт бүхэлдээ солигдоно — аль хэдийн утсаа холбосон зочид (нэр нь ижил бол) холбоотой хэвээр үлдэнэ. Зочид санал өгөх хуудсан дээр нэрээ сонгож утсаа холбоно.</p>
         <div class="controls" style="margin-bottom:14px">
           <div><div class="stat" id="g-total">0</div><small class="hint">зочин</small></div>
           <div><div class="stat" id="g-linked">0</div><small class="hint">утсаа холбосон</small></div>
@@ -240,6 +241,7 @@
         <textarea id="g-paste" class="setup" spellcheck="false" placeholder="Математикийн тэнхим&#9;Батболд&#9;Тэмүүлэн&#10;Химийн тэнхим&#9;Энхтөр&#9;Номин&#10;Физикийн тэнхим&#9;Ганзориг&#9;Билгүүн"></textarea>
         <p class="msg err" id="g-same" hidden></p>
         <div class="row-actions">
+          <label class="btn ghost setup">Excel файл сонгох<input type="file" id="g-file" class="visually-hidden" accept=".xlsx,.xlsm,.csv,.txt,.tsv"></label>
           <button class="btn setup" type="button" id="g-save">Жагсаалтыг хадгалах</button>
           <button class="btn ghost setup" type="button" id="g-unlink">Утасны холболтыг цэвэрлэх</button>
         </div>
@@ -284,15 +286,15 @@
 
       <section class="block setup">
         <h2>Хүснэгтээс оруулах</h2>
-        <p class="hint">Excel эсвэл Google Sheets-ээс мөрүүдээ хуулж (Ctrl+C) энд буулгана (Ctrl+V). Багана нь: <b>Тэнхимийн нэр, Овог, Нэр</b>. Эхэнд нь <b>Төрөл</b> (Ханхүү / Гүнж) багана байвал түүнийг ашиглана. CSV файл ч оруулж болно.</p>
+        <p class="hint">Excel файлаа (.xlsx) сонгоно, эсвэл мөрүүдээ хуулж (Ctrl+C) энд буулгана (Ctrl+V). Багана нь: <b>Тэнхим, Овог, Нэр, Хүйс</b>. Эрэгтэй (эр) — ханхүү, эмэгтэй (эм) — гүнж болно; оронд нь <b>Төрөл</b> (Ханхүү / Гүнж) гэсэн багана байж болно. Гарчиг мөртэй бол баганын дараалал хамаагүй.</p>
         <div class="paste-grid">
           <label class="visually-hidden" for="paste">Хүснэгтийн мөрүүд</label>
           <textarea id="paste" placeholder="Математикийн тэнхим&#9;Батболд&#9;Тэмүүлэн&#10;Физикийн тэнхим&#9;Ганзориг&#9;Билгүүн"></textarea>
           <div class="side">
-            <label for="paste-role">Төрөл багана байхгүй бол:</label>
+            <label for="paste-role">Хүйс, төрөл багана байхгүй бол:</label>
             <select id="paste-role"><option value="prince">Бүгд ханхүү</option><option value="princess">Бүгд гүнж</option></select>
             <label class="switch"><input type="checkbox" id="paste-replace"> Одоогийн жагсаалтыг солих</label>
-            <label class="btn ghost" style="text-align:center">CSV файл сонгох<input type="file" id="csv" accept=".csv,.txt,.tsv" hidden></label>
+            <label class="btn ghost" style="text-align:center">Excel файл сонгох<input type="file" id="csv" class="visually-hidden" accept=".xlsx,.xlsm,.csv,.txt,.tsv"></label>
             <button class="btn" type="button" id="import">Хүснэгтэд нэмэх</button>
           </div>
         </div>
@@ -305,6 +307,7 @@
   <script src="/vendor/gsap/DrawSVGPlugin.min.js"></script>
   <script src="/js/fx.js"></script>
   <script src="/js/common.js"></script>
+  <script src="/js/sheet.js"></script>
   <script src="/js/admin.js"></script>
 </body>
 </html>
