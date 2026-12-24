@@ -1,6 +1,6 @@
 /* Shine UE School — Шинэ жил 2027
    «Щелкунчик» балетын тайз: улаан хилэн хөшиг, алтан чимэглэл, лааны гэрэл.
-   Ханхүү — Щелкунчикийн улаан цэргийн хувцас, гүнж — маргад ногоон. */
+   Ханхүү, гүнж — алтан хүрээтэй Щелкунчик медаль, нэр нь алтан самбар дээр. */
 :root {
   --ink: #1c0609;
   --wine: #430b16;
@@ -203,15 +203,13 @@ body.has-timer .round { scroll-margin-top: calc(var(--valance-h) + 150px); }
 }
 .candidates.split li + li { position: relative; }
 .candidates.split li + li::before { content: ''; position: absolute; top: 0; bottom: 0; left: -12px; width: 1px; background: rgba(216, 169, 59, .25); }
-.candidates.split .shield-wrap { max-width: 240px; }
-.candidates.split .candidate .name { --max: clamp(24px, 3vw, 34px); }
+.candidates.split .medal { max-width: 240px; }
+.candidates.split .candidate .name { --max: clamp(26px, 3.4vw, 40px); }
 .candidates.split .candidate .surname { font-size: .55em; }
-.candidates.split .crown { width: 60px; height: 36px; }
-.candidates.split .candidate { padding-top: 40px; }
 
 .candidate {
   position: relative; display: flex; flex-direction: column; align-items: center;
-  width: 100%; padding: 26px 4px 6px; background: none; border: 0; color: inherit;
+  width: 100%; padding: 6px 0; background: none; border: 0; color: inherit;
   text-align: center; border-radius: 14px;
 }
 /* .candidate-ийн opacity-г GSAP удирддаг тул бүдгэрүүлэхийг дотор элементүүдэд хийнэ */
@@ -219,48 +217,26 @@ body.has-timer .round { scroll-margin-top: calc(var(--valance-h) + 150px); }
 .candidates.has-choice .candidate:not(.chosen) > * { opacity: .5; }
 .candidates.has-choice .candidate:not(.chosen):hover > * { opacity: .85; }
 
-.crown {
-  position: absolute; top: 0; left: 50%; width: 46px; height: 28px;
-  transform: translateX(-50%); overflow: visible;
-}
-.crown path { fill: none; stroke: var(--gold); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+.medal { position: relative; width: 100%; max-width: 176px; aspect-ratio: 1; }
+.medal img { display: block; width: 100%; height: 100%; border-radius: 50%; }
+.medal svg { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.medal .sel { fill: none; stroke: var(--gold-soft); stroke-width: 3.4; filter: drop-shadow(0 0 5px rgba(242, 212, 138, .8)); }
 
-.shield-wrap { position: relative; width: 100%; max-width: 168px; aspect-ratio: 5 / 6; }
-/* ханхүү — Щелкунчикийн улаан цэргийн хувцас, гүнж — маргад ногоон */
-.shield {
-  position: absolute; inset: 0; clip-path: url(#shield-clip);
-  background:
-    radial-gradient(circle at 30% 20%, rgba(255, 255, 255, .12), transparent 55%),
-    linear-gradient(160deg, var(--crimson), var(--velvet) 55%, var(--wine));
-  display: grid; place-items: center;
-}
-.candidate[data-role="princess"] .shield {
-  background:
-    radial-gradient(circle at 30% 20%, rgba(255, 255, 255, .12), transparent 55%),
-    linear-gradient(160deg, #2a8a63, var(--emerald) 55%, var(--emerald-deep));
-}
-.shield img { width: 100%; height: 100%; object-fit: cover; }
-.shield .initials {
-  font-family: var(--font-display); font-size: 44px; color: var(--gold-soft);
-}
-.shield-line {
-  position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none;
-}
-.shield-line path { fill: none; stroke: rgba(216, 169, 59, .7); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-.shield-line path.sel { stroke: var(--gold-soft); stroke-width: 4; filter: drop-shadow(0 0 6px rgba(242, 212, 138, .7)); }
-
+/* нэр: медалийн доод ирмэг дээр тогтсон алтан самбар */
 .candidate .name {
-  --max: 23px;
-  margin-top: 14px; font-family: var(--font-display); font-weight: 400;
-  font-size: var(--max); line-height: 1.15; overflow-wrap: anywhere;
+  --max: 28px;
+  position: relative; margin-top: -.55em; padding: .26em .55em .34em; max-width: 100%; border-radius: .4em;
+  background: var(--gilt); color: var(--ink); box-shadow: 0 3px 12px rgba(0, 0, 0, .5);
+  font-family: var(--font-display); font-weight: 400;
+  font-size: var(--max); line-height: 1.1; overflow-wrap: anywhere;
 }
 /* урт нэр нүдэндээ багтаж жижгэрнэ: хажуугийн нэртэйгээ нийлж харагдахгүй (--em — нэрийн өргөн, common.js) */
 @supports (width: 1cqi) {
   .candidate { container-type: inline-size; }
-  .candidate .name { font-size: min(var(--max), calc(98cqi / var(--em, 1))); }
+  .candidate .name { font-size: min(var(--max), calc(99cqi / (var(--em, 1) + 1.15))); }
 }
-.candidate .surname { display: block; font-family: var(--font-body); font-size: 14px; font-style: italic; color: var(--muted); margin-bottom: 2px; }
-.candidate .dept { margin-top: 6px; font-size: 13.5px; color: var(--muted); line-height: 1.35; }
+.candidate .surname { display: block; font-family: var(--font-body); font-size: 14px; font-style: italic; color: var(--wine); }
+.candidate .dept { margin-top: 8px; font-size: 13.5px; color: var(--muted); line-height: 1.35; }
 
 /* тоолуур: хугацаа дуусахад ялагчид автоматаар тодорно */
 .timer {
@@ -330,11 +306,11 @@ body.has-timer .ballot { padding-top: calc(var(--valance-h) + 170px); } /* то�
 .notice h2 { margin: 0 0 12px; font-family: var(--font-display); font-size: clamp(38px, 5vw, 60px); line-height: 1.05; }
 .notice p { color: var(--muted); margin: 0 0 28px; }
 .my-picks { display: flex; gap: 40px; flex-wrap: wrap; }
-.my-picks .candidate { width: 170px; padding-top: 30px; }
+.my-picks .candidate { width: 190px; }
 
 .winners { display: flex; gap: clamp(32px, 6vw, 96px); flex-wrap: wrap; }
 .winner-group h3 { margin: 0 0 6px; font-family: var(--font-display); color: var(--gold); font-size: 30px; }
-.winner-group .candidate { width: 200px; }
+.winner-group .candidate { width: 220px; }
 .votes { margin-top: 4px; color: var(--gold-soft); font-size: 14px; }
 
 .error-text { color: #ffb3a8; min-height: 1.4em; margin: 0 0 12px; font-size: 15px; }
@@ -441,19 +417,22 @@ body.has-timer .ballot { padding-top: calc(var(--valance-h) + 170px); } /* то�
   .ballot-head p { margin-left: auto; margin-right: auto; }
   .round h3 { justify-content: center; flex-wrap: wrap; row-gap: 2px; }
   .round h3::after { display: none; }
-  .candidates:not(.split) { display: flex; flex-wrap: wrap; justify-content: center; gap: 28px 14px; }
-  .candidates:not(.split) > li { width: calc(50% - 7px); }
+  /* олон хүн ижил медальтай: зүүнд медаль, баруунд нэр — урт нэр ч том харагдана (тэнхим нь дээрээ бичээстэй) */
+  .candidates:not(.split) { grid-template-columns: 1fr; gap: 12px; max-width: 420px; margin: 0 auto; }
+  .candidates:not(.split) .candidate { display: grid; grid-template-columns: 96px 1fr; align-items: center; justify-items: start; padding: 2px; }
+  .candidates:not(.split) .candidate .name { margin: 0 0 0 -10px; font-size: min(var(--max), calc((100cqi - 100px) / (var(--em, 1) + 1.2))); }
+  .candidates:not(.split) .candidate .dept { display: none; }
   .candidates.split { margin-left: auto; margin-right: auto; }
   .dept-menu { margin: 0 auto; }
   .dept-item { text-align: center; grid-template-columns: 20px 1fr 20px; column-gap: 8px; padding-left: 8px; padding-right: 8px; }
   .dept-name, .dept-meta { grid-column: 2; }
   .chev { grid-column: 3; }
   .step-bar { justify-content: center; }
-  .candidate .name { --max: 21px; }
+  .candidate .name { --max: 26px; }
   .my-picks, .winners { justify-content: center; }
   .winner-group { display: flex; flex-direction: column; align-items: center; }
   .winner-group > div, .winner-group .candidate { margin-left: auto; margin-right: auto; }
-  .my-picks .candidate, .winner-group .candidate { width: 150px; }
+  .my-picks .candidate, .winner-group .candidate { width: 190px; }
   .dialog .pair { grid-template-columns: 1fr; }
 }
 

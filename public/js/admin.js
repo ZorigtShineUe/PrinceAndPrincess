@@ -1,8 +1,8 @@
-// Удирдлагын хэсэг: нэр дэвшигчдийн хүснэгт, зураг, санал хураалтын тохиргоо.
+// Удирдлагын хэсэг: нэр дэвшигчдийн хүснэгт, санал хураалтын тохиргоо.
 (function () {
   const KEY_STORE = 'shine2027-admin';
   const ROLE_LABEL = { prince: 'Ханхүү', princess: 'Гүнж' };
-  const { esc, ensureShieldClip, fullName } = Shine;
+  const { esc, fullName } = Shine;
   const $ = (s) => document.querySelector(s);
 
   let key = localStorage.getItem(KEY_STORE) || '';
@@ -817,12 +817,10 @@
 
   // ---------- нэр дэвшигчдийн хүснэгт ----------
   function renderRows() {
-    ensureShieldClip();
     const tbody = $('#rows');
     tbody.innerHTML = '';
     rows.forEach((r, i) => {
       const tr = document.createElement('tr');
-      const initials = ((r.lastName || '').charAt(0) + (r.firstName || '').charAt(0)).toUpperCase() || '?';
       tr.innerHTML = `
         <td><select data-f="role" aria-label="Төрөл">
           <option value="prince"${r.role === 'prince' ? ' selected' : ''}>Ханхүү</option>
@@ -830,11 +828,6 @@
         <td><select data-f="department" aria-label="Тэнхим">${deptOptions(r.department)}</select></td>
         <td><input type="text" data-f="lastName" value="${esc(r.lastName)}" aria-label="Овог"></td>
         <td><input type="text" data-f="firstName" value="${esc(r.firstName)}" aria-label="Нэр"></td>
-        <td><div class="photo-cell">
-          <span class="thumb"><span class="shield">${r.photo ? `<img src="${esc(r.photo)}" alt="">` : `<span class="initials">${esc(initials)}</span>`}</span></span>
-          <label>${r.photo ? 'Солих' : 'Зураг оруулах'}<input type="file" accept="image/*"></label>
-          ${r.photo ? '<button class="icon-btn" type="button" data-unphoto title="Зураг хасах" aria-label="Зураг хасах">×</button>' : ''}
-        </div></td>
         <td><button class="icon-btn" type="button" data-del title="Мөр устгах" aria-label="Мөр устгах">🗑</button></td>`;
       tr.querySelectorAll('[data-f]').forEach((inp) =>
         inp.addEventListener('input', () => {
@@ -842,7 +835,6 @@
           if (inp.dataset.f === 'department') renderDepartments(); // тэнхим тус бүрийн тоо шинэчлэгдэнэ
           dirty();
         }));
-      tr.querySelector('input[type=file]').addEventListener('change', (e) => uploadPhoto(r, e.target.files[0]));
       tr.querySelector('[data-del]').addEventListener('click', () => {
         const votes = counts[r.id] || 0;
         if (votes && !confirm(`${r.firstName} ${votes} санал авсан байна. Устгах уу?`)) return;
@@ -851,8 +843,6 @@
         renderDepartments();
         dirty();
       });
-      const un = tr.querySelector('[data-unphoto]');
-      if (un) un.addEventListener('click', () => { r.photo = ''; renderRows(); dirty(); });
       tbody.appendChild(tr);
     });
   }
@@ -950,7 +940,7 @@
 
   document.querySelectorAll('[data-add]').forEach((b) =>
     b.addEventListener('click', () => {
-      rows.push({ role: b.dataset.add, department: '', lastName: '', firstName: '', photo: '' });
+      rows.push({ role: b.dataset.add, department: '', lastName: '', firstName: '' });
       renderRows();
       renderDepartments();
       $('#rows').lastElementChild.querySelector('[data-f=department]').focus();
@@ -981,36 +971,6 @@
   $('#dept-save').addEventListener('click', () => save()
     .then(() => say($('#dept-msg'), 'Тэнхимүүдийг хадгаллаа.'))
     .catch((err) => say($('#dept-msg'), err.message, true)));
-
-  // Зургийг 5:6 харьцаагаар тайрч, жижигрүүлээд илгээнэ
-  async function uploadPhoto(row, file) {
-    if (!file) return;
-    say($('#save-msg'), 'Зураг байршуулж байна…');
-    try {
-      const img = await loadImage(file);
-      const W = 500, H = 600;
-      const scale = Math.max(W / img.width, H / img.height);
-      const sw = W / scale, sh = H / scale;
-      const canvas = document.createElement('canvas');
-      canvas.width = W;
-      canvas.height = H;
-      canvas.getContext('2d').drawImage(img, (img.width - sw) / 2, (img.height - sh) / 3, sw, sh, 0, 0, W, H);
-      const { url } = await call('/api/admin/upload', { method: 'POST', body: { dataUrl: canvas.toDataURL('image/jpeg', 0.86) } });
-      row.photo = url;
-      await save();
-    } catch (err) {
-      say($('#save-msg'), err.message || 'Зургийг уншиж чадсангүй', true);
-    }
-  }
-
-  function loadImage(file) {
-    return new Promise((resolve, reject) => {
-      const img = new Image();
-      img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error('Энэ файлыг зураг болгон уншиж чадсангүй'));
-      img.src = URL.createObjectURL(file);
-    });
-  }
 
   // ---------- Excel / CSV-ээс оруулах ----------
   // Гарчиг мөртэй бол багана ямар ч дараалалтай байж болно. Гарчиггүй бол: (Төрөл,) Тэнхим, Овог, Нэр —
@@ -1046,7 +1006,7 @@
       }
       if (!firstName) continue;
       if (!role) noRole += 1;
-      out.push({ role: role || defaultRole, department, lastName, firstName, photo: '' });
+      out.push({ role: role || defaultRole, department, lastName, firstName });
     }
     return { rows: out, noRole };
   }

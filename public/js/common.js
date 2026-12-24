@@ -1,10 +1,8 @@
-// Хуудсуудад нийтлэг: API дуудлага, нэр дэвшигчийн бамбай (сүлдний хэлбэр) зураг.
+// Хуудсуудад нийтлэг: API дуудлага, нэр дэвшигчийн медаль (Щелкунчик ханхүү, гүнж) ба нэр.
 (function () {
-  const NS = 'http://www.w3.org/2000/svg';
-  // Сургуулийн сүлдний бамбайн хэлбэр (0..100 координат)
-  const SHIELD_D =
-    'M0 14 C20 14 30 0 45 2 Q50 3 50 6 Q50 3 55 2 C70 0 80 14 100 14 L100 56 C100 80 76 94 50 100 C24 94 0 80 0 56 Z';
-  const CROWN_D = 'M4 26 L2 8 L13 17 L23 2 L33 17 L44 8 L42 26 Z';
+  // Бүх ханхүү, бүх гүнж нэг зурагтай: хүмүүсийг нэрээр нь ялгана. Урьдчилж татна — хөшиг нээгдэхэд бэлэн байна
+  const MEDAL = { prince: '/img/prince.webp', princess: '/img/princess.webp' };
+  Object.values(MEDAL).forEach((src) => { new Image().src = src; });
 
   async function api(url, opts = {}) {
     const headers = { ...(opts.headers || {}) };
@@ -36,69 +34,43 @@
     return data;
   }
 
-  // <svg> clipPath-ийг баримтад нэг удаа нэмнэ
-  function ensureShieldClip() {
-    if (document.getElementById('shield-clip')) return;
-    const svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('width', '0');
-    svg.setAttribute('height', '0');
-    svg.setAttribute('aria-hidden', 'true');
-    svg.style.position = 'absolute';
-    svg.innerHTML = `<defs><clipPath id="shield-clip" clipPathUnits="objectBoundingBox">
-      <path transform="scale(0.01)" d="${SHIELD_D}"/></clipPath></defs>`;
-    document.body.appendChild(svg);
-  }
-
-  function initials(c) {
-    return ((c.lastName || '').charAt(0) + (c.firstName || '').charAt(0)).toUpperCase() || '?';
-  }
-
   // Нэрийн өргөн, үсгийн хэмжээний хэдэн хувь дахин гэдгээр (em). Урт нэр үүгээр нүдэндээ багтаж жижгэрнэ (style.css).
   const pen = document.createElement('canvas').getContext('2d');
   function widthEm(text) {
     pen.font = `100px ${getComputedStyle(document.documentElement).getPropertyValue('--font-display') || 'serif'}`;
-    const ready = !document.fonts || document.fonts.check(pen.font, text); // үсгийн фонт ачаалагдаагүй бол нөөцтэй тооцно
-    return (Math.max(1, pen.measureText(text).width / 100) * (ready ? 1 : 1.15)).toFixed(2);
+    const loaded = !document.fonts || document.fonts.check(pen.font, text); // үсгийн фонт ачаалагдаагүй бол нөөцтэй тооцно
+    return (Math.max(1, pen.measureText(text).width / 100) * (loaded ? 1 : 1.15)).toFixed(2);
   }
 
-  // Нэр дэвшигчийн бамбай + нэр. tag='button' бол сонгох боломжтой.
+  // Нэр дэвшигчийн медаль + нэр. tag='button' бол сонгох боломжтой.
   function candidateEl(c, { tag = 'div', votes } = {}) {
-    ensureShieldClip();
     const node = document.createElement(tag);
     node.className = 'candidate';
     node.dataset.id = c.id;
-    node.dataset.role = c.role; // ханхүү улаан, гүнж ногоон бамбайтай
     if (tag === 'button') {
       node.type = 'button';
       node.setAttribute('aria-pressed', 'false');
     }
     const main = isInitial(c.lastName) ? c.lastName + c.firstName : c.firstName;
-    const photo = c.photo
-      ? `<img src="${esc(c.photo)}" alt="" loading="lazy">`
-      : `<span class="initials">${esc(initials(c))}</span>`;
     node.innerHTML = `
-      <svg class="crown" viewBox="0 0 46 28" aria-hidden="true"><path d="${CROWN_D}"/></svg>
-      <span class="shield-wrap">
-        <span class="shield">${photo}</span>
-        <svg class="shield-line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          <path d="${SHIELD_D}"/><path class="sel" d="${SHIELD_D}"/>
-        </svg>
+      <span class="medal">
+        <img src="${MEDAL[c.role] || MEDAL.prince}" alt="">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="sel" cx="50" cy="50" r="49.5" transform="rotate(-90 50 50)"/></svg>
       </span>
       <span class="name" style="--em:${widthEm(main)}">${isInitial(c.lastName) ? '' : `<span class="surname">${esc(c.lastName)}</span>`}${esc(main)}</span>
       <span class="dept">${esc(c.department)}</span>
       ${votes != null ? `<span class="votes">${votes} санал</span>` : ''}`;
-    // сонгогдоогүй үед титэм, алтан хүрээ харагдахгүй
-    gsap.set(node.querySelectorAll('.crown path, .shield-line .sel'), { drawSVG: '0%' });
+    // сонгогдоогүй үед гэрэлтэх хүрээ харагдахгүй
+    gsap.set(node.querySelector('.medal .sel'), { drawSVG: '0%' });
     return node;
   }
 
   // Сонгох / сонголт цуцлах хөдөлгөөн
   function markChosen(node, on, instant) {
-    const parts = node.querySelectorAll('.crown path, .shield-line .sel');
     node.classList.toggle('chosen', on);
     if (node.tagName === 'BUTTON') node.setAttribute('aria-pressed', String(on));
     const d = instant || (window.ShineFx && ShineFx.reduceMotion) ? 0 : 0.7;
-    gsap.to(parts, { drawSVG: on ? '100%' : '0%', duration: on ? d : d / 2, ease: 'power2.inOut', stagger: on ? 0.15 : 0 });
+    gsap.to(node.querySelector('.medal .sel'), { drawSVG: on ? '100%' : '0%', duration: on ? d : d / 2, ease: 'power2.inOut' });
   }
 
   // Серверийн revealAt-ыг энэ төхөөрөмжийн цагт хөрвүүлнэ (утасны цаг зөрүүтэй байж болно)
@@ -189,5 +161,5 @@
   }
 
   gsap.registerPlugin(DrawSVGPlugin);
-  window.Shine = { api, candidateEl, markChosen, fullName, esc, ensureShieldClip, deadlineFrom, clock, goldTicket, deptTag, nameHtml, nameLines, inkOn };
+  window.Shine = { api, candidateEl, markChosen, fullName, esc, deadlineFrom, clock, goldTicket, deptTag, nameHtml, nameLines, inkOn };
 })();

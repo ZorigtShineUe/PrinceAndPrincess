@@ -94,12 +94,6 @@
     th { text-align: left; font-weight: 500; color: var(--muted); font-size: 14px; padding: 8px 6px; }
     td { padding: 6px; border-top: 1px solid rgba(217, 185, 162, .14); vertical-align: middle; }
     td input[type=text] { width: 100%; }
-    .thumb { width: 52px; height: 62px; position: relative; flex: none; }
-    .photo-cell { display: flex; align-items: center; gap: 8px; }
-    .photo-cell label { color: var(--gold-soft); cursor: pointer; font-size: 14px; text-decoration: underline; }
-    .photo-cell input[type=file] { display: none; }
-    .thumb .shield { position: absolute; inset: 0; }
-    .thumb .initials { font-size: 18px; }
     .icon-btn { background: none; border: 0; color: var(--muted); font-size: 20px; padding: 4px 10px; border-radius: 8px; }
     .icon-btn:hover { color: var(--crimson); }
     .row-actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
@@ -269,10 +263,9 @@
 
       <section class="block setup">
         <h2>Нэр дэвшигчид</h2>
-        <p class="hint">Мөр бүрт тэнхимийг жагсаалтаас сонгоод овог, нэрийг бичнэ. Excel-ээс хуулж буулгаж ч болно. Зураг нэмэхийн тулд «Зураг оруулах» дээр дарна.</p>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Төрөл</th><th>Тэнхим</th><th>Овог</th><th>Нэр</th><th>Зураг</th><th><span class="visually-hidden">Устгах</span></th></tr></thead>
+            <thead><tr><th>Төрөл</th><th>Тэнхим</th><th>Овог</th><th>Нэр</th><th><span class="visually-hidden">Устгах</span></th></tr></thead>
             <tbody id="rows"></tbody>
           </table>
         </div>
