@@ -398,9 +398,43 @@
     $('#lk-list-box').hidden = !l.draws.length;
     $('#lk-list').innerHTML = l.draws.map((d) => `<li>${esc(d.name)} ${Shine.deptTag(d)}</li>`).join('');
     const pct = (x) => `${(x * 100).toFixed(1)}%`;
-    $('#lk-odds').innerHTML = l.odds.map((o) => `<tr><td>${o.dept ? `${Shine.deptTag(o)} ${esc(o.dept)}` : 'Харьяалалгүй'}</td>
+    $('#lk-odds').innerHTML = l.odds.map((o) => `<tr><td>${o.dept ? `${Shine.deptTag(o)} ${esc(o.dept)}` : 'Тэнхимгүй'}</td>
       <td>${o.people}</td><td>${o.wins || '—'}</td><td>${Math.round(o.weight * 1000) / 10}%</td><td><b>${pct(o.chance)}</b></td></tr>`).join('');
   }
+
+  // Сугалааны тэнхим: «Тэнхим», «… нэрс» баганатай Excel. Нэгтгэсэн, хоосон нүд дээд тэнхимээ дагана,
+  // хаалтан доторх орчуулга, албан тушаалыг хасна. «Орох бол 1» баганад 0 гэсэн хүнийг алгасна.
+  function parseLots(rows) {
+    const bare = (c) => (c || '').replace(/\s*\([^)]*\)\s*/g, ' ').trim();
+    const deptCol = (r) => r.findIndex((c) => /^(тэнхим|харьяалал|харъяалал)/i.test(c));
+    const nameCol = (r) => r.findIndex((c, i) => i !== deptCol(r) && /(^|\s)нэр(с|$|\s)/i.test(c));
+    const h = rows.slice(0, 10).findIndex((r) => deptCol(r) >= 0 && nameCol(r) >= 0);
+    if (h < 0) throw new Error('«Тэнхим», «Нэр» гэсэн гарчигтай багана олдсонгүй');
+    const d = deptCol(rows[h]), n = nameCol(rows[h]), last = rows[h].findIndex((c) => /^овог$/i.test(c)), come = rows[h].findIndex((c) => /^орох бол/i.test(c));
+    let dept = '';
+    return rows.slice(h + 1).map((r) => {
+      dept = bare(r[d]) || dept;
+      return { dept, name: `${last >= 0 && last !== n ? `${bare(r[last])} ` : ''}${bare(r[n])}`.trim(), out: come >= 0 && r[come] === '0' };
+    }).filter((x) => x.name && x.dept && !x.out).map(({ dept: to, name }) => ({ dept: to, name }));
+  }
+  $('#lk-file').addEventListener('change', async (e) => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    try {
+      const [first] = await ShineSheet.read(f);
+      const data = await call('/api/admin/lucky-depts', { method: 'PUT', body: { rows: parseLots(first.rows) } });
+      applyOverview(data);
+      departments = data.departments.map((x) => ({ ...x, was: x.name }));
+      renderDepartments();
+      const { matched, depts, unknown, without } = data.lots;
+      const list = (a) => a.slice(0, 5).join(', ') + (a.length > 5 ? '…' : '');
+      say($('#lk-file-msg'), `Хадгаллаа — ${matched} зочин, ${depts} тэнхим.${unknown.length ? ` Зочдын жагсаалтад байхгүй ${unknown.length}: ${list(unknown)}.` : ''}${
+        without.length ? ` Файлд байхгүй ${without.length} зочин харьяаллаараа орно: ${list(without)}.` : ''}`, unknown.length + without.length > 0);
+    } catch (err) {
+      say($('#lk-file-msg'), err.message || 'Файлыг уншиж чадсангүй', true);
+    }
+  });
 
   // ---------- зочдын жагсаалт ----------
   let guestsDirty = false;
@@ -644,7 +678,7 @@
     }
   };
   $('#lk-undo').addEventListener('click', cancelLucky('/api/admin/lucky-undo',
-    'Сүүлийн азтаныг цуцлах уу? Нэр нь сугалаанд буцаж орно, харьяаллынх нь боломж өмнөх хэмжээндээ буцна.', 'Сүүлийн азтаныг цуцаллаа.'));
+    'Сүүлийн азтаныг цуцлах уу? Нэр нь сугалаанд буцаж орно, тэнхимийнх нь боломж өмнөх хэмжээндээ буцна.', 'Сүүлийн азтаныг цуцаллаа.'));
   $('#lk-reset').addEventListener('click', cancelLucky('/api/admin/lucky-reset',
     'БҮХ азтаныг цуцлаад эхнээс нь эхлэх үү? Энэ үйлдлийг буцаах боломжгүй.', 'Бүх азтаныг цуцаллаа. Сугалаа эхнээсээ эхэлнэ.'));
 
@@ -872,7 +906,7 @@
       return `<li class="dept-chip">
         <input type="color" data-color="${i}" value="${esc(d.color)}" title="Өнгө" aria-label="${esc(d.name)} — өнгө">
         <input type="text" data-abbr="${i}" value="${esc(d.abbr)}" maxlength="8" placeholder="авто" title="Товчлол" aria-label="${esc(d.name)} — товчлол">
-        <span>${esc(d.name)}</span><small>${n} нэр дэвшигч${g ? `, ${g} зочин` : ''}</small>
+        <span>${esc(d.name)}</span><small>${n} нэр дэвшигч${g ? `, ${g} зочин` : ''}${lotsIn(d) ? `, сугалаанд ${lotsIn(d)}` : ''}</small>
         <button class="icon-btn" type="button" data-rename="${i}" title="Нэр солих" aria-label="${esc(d.name)} — нэр солих">✎</button>
         <button class="icon-btn" type="button" data-remove="${i}" title="Устгах" aria-label="${esc(d.name)} — устгах">×</button>
       </li>`;
@@ -897,6 +931,7 @@
       const used = rows.filter((r) => r.department === d.name).length;
       if (used) return say($('#dept-msg'), `«${d.name}»-д ${used} нэр дэвшигч бүртгэлтэй тул эхлээд тэднийг өөр харьяалалд шилжүүлнэ үү.`, true);
       if (guestsIn(d)) return say($('#dept-msg'), `«${d.name}»-д ${guestsIn(d)} зочин бүртгэлтэй тул эхлээд зочдын жагсаалтад харьяаллыг нь солино уу.`, true);
+      if (lotsIn(d)) return say($('#dept-msg'), `«${d.name}» сугалаанд ${lotsIn(d)} зочинтой тул устгах боломжгүй.`, true);
       departments.splice(+b.dataset.remove, 1);
       renderDepartments();
       renderRows();
@@ -917,6 +952,7 @@
   }
 
   const guestsIn = (d) => guestList.filter((g) => d.was && g.dept === d.was).length;
+  const lotsIn = (d) => guestList.filter((g) => d.was && g.lot === d.was).length; // сугалааны тэнхим
 
   function addDepartment(name) {
     name = String(name || '').replace(/\s+/g, ' ').trim();

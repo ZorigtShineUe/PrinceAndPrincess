@@ -395,7 +395,7 @@
     if (loading) return;
     loading = true;
     try {
-      everyone = await api('/api/guests');
+      everyone = await api('/api/guests?lucky');
     } catch { return; } finally { loading = false; }
     if (phase === 'idle') {
       reel.setItems(nameItems());
