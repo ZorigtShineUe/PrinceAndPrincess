@@ -196,7 +196,7 @@
           <label class="switch"><input type="checkbox" id="s-open"> Санал хураалт нээлттэй</label>
           <label class="switch setup"><input type="checkbox" id="s-ip"> Нэг IP хаягаас нэг санал</label>
           <button class="btn" id="reveal" type="button">Ялагчийг тодруулах</button>
-          <button class="btn danger setup" id="reset" type="button">Бүх саналыг устгах</button>
+          <button class="btn danger" id="restart" type="button">Санал хураалтыг дахин эхлүүлэх</button>
         </div>
         <p class="msg" id="ctrl-msg"></p>
         <div class="runoff" id="runoff" hidden></div>
@@ -300,6 +300,16 @@
       </section>
     </div>
   </div>
+
+  <dialog class="dialog" id="ask" aria-labelledby="ask-text">
+    <form method="dialog" class="dialog-body">
+      <p id="ask-text" style="white-space:pre-line;color:inherit"></p>
+      <div class="dialog-actions">
+        <button class="btn ghost" id="ask-no" value="no">Үгүй</button>
+        <button class="btn" id="ask-yes" value="yes">Тийм</button>
+      </div>
+    </form>
+  </dialog>
 
   <script src="/vendor/gsap/gsap.min.js"></script>
   <script src="/vendor/gsap/DrawSVGPlugin.min.js"></script>
