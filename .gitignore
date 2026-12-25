@@ -12,3 +12,6 @@ public/video/
 .env*
 .agents/
 skills-lock.json
+
+# Баярын бичлэг, хөтөлбөрийн эх файлууд — том, хувийн тул илгээхгүй
+New_Year_Party_2026*

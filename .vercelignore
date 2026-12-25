@@ -10,3 +10,6 @@ node_modules
 start.bat
 skills-lock.json
 public/vendor
+
+# Баярын бичлэг, хөтөлбөрийн эх файлууд — том, хувийн тул илгээхгүй
+New_Year_Party_2026*
