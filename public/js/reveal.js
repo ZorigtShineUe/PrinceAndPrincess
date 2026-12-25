@@ -1,4 +1,5 @@
 // Проектор дээрх тодруулах дэлгэц — баярын дарааллаар гурван хэсэгтэй:
+//   0. QR код — зочид утсаараа уншуулна (админ гаргаж, хаана)
 //   1. санал хураалт (мод, санал өгсөн хүний тоо, тоолуур)
 //   2. тодруулга — тоолуур дуусахад (эсвэл админ тодруулахад) ханхүү, дараа нь гүнжийг титэмтэй нь гаргана
 //   3. азтан сугалааны машин (lucky.js) — админ «Азтан сугалаа» дарахад
@@ -23,7 +24,7 @@
     gsap.delayedCall(0.9, () => tree.play());
   }
 
-  let shown = null; // одоо харагдаж буй төлөв: 'wait' | 'lucky' | 'final'
+  let shown = null; // одоо харагдаж буй төлөв: 'qr' | 'wait' | 'lucky' | 'final'
   let playing = false;
 
   ShineLucky.init({ confetti, fireworks });
@@ -37,6 +38,8 @@
       ShineFilm.sync(s.film, s.now, asked);
       hasGuests = s.hasGuests;
       $('#count').textContent = s.totalVoters;
+      $('#qr-named').textContent = s.named;
+      $('#qr-count').hidden = !hasGuests;
       const note = $('#round-note');
       note.hidden = s.round.n < 2;
       if (s.round.n > 1) {
@@ -52,7 +55,9 @@
         if (shown !== 'lucky') showLucky(shown != null);
       } else if (s.revealed) {
         // сугалаанаас буцаж ирэхэд ялагчдыг дахин тоолохгүй, шууд харуулна
-        if (shown !== 'final') await showWinners(shown === 'wait', timerWasRunning);
+        if (shown !== 'final') await showWinners(shown === 'wait' || shown === 'qr', timerWasRunning);
+      } else if (s.qr) {
+        if (shown !== 'qr') showQr();
       } else if (shown !== 'wait') showWait();
     } catch { /* дахин оролдоно */ }
   }
@@ -76,8 +81,24 @@
   }
   setInterval(tickTimer, 250);
 
+  function showQr() {
+    shown = 'qr';
+    $('#to-lucky').hidden = true;
+    $('#qr-next').hidden = !adminKey;
+    fireworks.stop();
+    ShineLucky.leave();
+    gsap.to(['#wait', '#final'], { autoAlpha: 0, duration: 0.5, overwrite: true });
+    gsap.to('#qr', { autoAlpha: 1, duration: 0.8, overwrite: true });
+    tickTimer();
+  }
+  function hideQr() {
+    $('#qr-next').hidden = true;
+    gsap.to('#qr', { autoAlpha: 0, duration: 0.5, overwrite: true });
+  }
+
   function showWait() {
     shown = 'wait';
+    hideQr();
     $('#to-lucky').hidden = true;
     fireworks.stop();
     ShineLucky.leave();
@@ -90,6 +111,7 @@
   function showLucky(dramatic) {
     playing = true;
     shown = 'lucky';
+    hideQr();
     ShineScreen.dismiss();
     $('#to-lucky').hidden = true;
     fireworks.stop();
@@ -117,6 +139,7 @@
       return;
     }
     shown = 'final';
+    hideQr();
     ShineScreen.dismiss();
 
     const sides = {};
@@ -213,6 +236,17 @@
       poll();
     } catch (err) {
       $('#to-lucky').hidden = false;
+      ShineScreen.say(err.message);
+    }
+  });
+
+  $('#qr-next').addEventListener('click', async () => {
+    $('#qr-next').hidden = true;
+    try {
+      await api('/api/admin/qr-stage', { method: 'POST', headers: { 'x-admin-key': adminKey }, body: { open: false } });
+      poll();
+    } catch (err) {
+      $('#qr-next').hidden = false;
       ShineScreen.say(err.message);
     }
   });

@@ -132,13 +132,15 @@
     return isDone('lucky') || (live.totalVoters > 0 && at != null && at - ubNow() <= 15);
   };
   // Хөтөлбөр эхлэхээс 5-аас дээш минутын өмнөх бичлэг, сугалаа бол туршилт (дуу, дүрс, машиныг шалгасан)
-  const trial = (at) => {
+  // (QR код зочид угтах үед гардаг тул эхлэлийг нь өөрийнх нь мөрөөр тооцно)
+  const trial = (at, first = program.find((p) => p.action && p.action !== 'qr')) => {
     const now = Date.now() + serverOffset;
-    const begin = now - (now % 60000) - (ubNow() - minutes((program.find((p) => p.action) || {}).time) + 5) * 60000;
+    const begin = now - (now % 60000) - (ubNow() - minutes((first || {}).time) + 5) * 60000;
     return now >= begin && Date.parse(at) < begin;
   };
   const drawn = () => live.lucky.draws.some((d) => !trial(d.at)); // жинхэнэ сугалаа эхэлсэн
   const isDone = (action) => ({
+    qr: () => !!live.played.qr && !trial(live.played.qr, program.find((p) => p.action === 'qr')),
     vote: () => settings.votingOpen || settings.revealed || live.round.n > 1 || voteOver(),
     film1: () => !!live.played[1],
     film2: () => !!live.played[2],
@@ -150,11 +152,16 @@
   // Дэлгэцийн дараагийн алхам: хамгийн сүүлд хийснээс хойших эхний мөр
   function nextStep() {
     const steps = program.filter((p) => p.action);
-    if (!steps.length) return null;
+    if (!steps.length && !settings.qrOpen) return null;
     // тоолуур явж байхад, дахин санал хураах үед тоглуулаагүй үлдсэн бичлэгийг санал болгохгүй
     if (settings.revealAt || ((tiedRoles().length || (live.round.n > 1 && !settings.revealed)) && !isDone('lucky'))) return steps.find((p) => p.action === 'reveal') || null;
     const vote = steps.find((p) => p.action === 'vote');
-    if (vote && !isDone('vote')) return vote; // бичлэгийг түрүүлж тоглуулсан ч санал хураалтыг алгасахгүй
+    // QR код проектор дээр байвал дараагийн алхам нь түүнийг хаах
+    if (settings.qrOpen) return steps.find((p) => p.action === 'qr') || { action: 'qr', time: '', title: 'QR код' };
+    if (vote && !isDone('vote')) {
+      const qr = steps.slice(0, steps.indexOf(vote)).find((p) => p.action === 'qr');
+      return qr && !isDone('qr') ? qr : vote; // бичлэгийг түрүүлж тоглуулсан ч санал хураалтыг алгасахгүй
+    }
     let last = -1;
     steps.forEach((p, i) => { if (isDone(p.action) && !trial(live.played[p.action.slice(4)])) last = i; });
     return steps[last + 1] || null;
@@ -190,7 +197,8 @@
     if (film) {
       const left = playing && playing.d ? Math.max(0, playing.d - playing.t - (Date.now() + serverOffset - screenOn.at) / 1000) : null;
       text = `${film.part === 1 ? 'Нээлтийн' : 'Тоололтын'} бичлэг явж байна${left != null ? ` — ${Shine.clock(left * 1000)} үлдсэн` : ''}`;
-    } else if (deadline != null) text = `Тодруулга хүртэл ${Shine.clock(Math.max(0, deadline - Date.now()))}`;
+    } else if (settings.qrOpen) text = `Проектор дээр QR код байна — ${live.guests.linked} зочин нэрээ сонгосон`;
+    else if (deadline != null) text = `Тодруулга хүртэл ${Shine.clock(Math.max(0, deadline - Date.now()))}`;
     $('#lv-now').textContent = text;
 
     const step = nextStep();
@@ -198,11 +206,17 @@
     const due = step && minutes(step.time);
     const diff = due == null ? null : due - now;
     const when = diff == null ? '' : diff > 60 ? '' : diff > 0 ? ` — ${diff} минутын дараа` : diff === 0 ? ' — яг одоо' : ` — ${-diff} минут хоцорч байна`;
-    $('#lv-next').textContent = step ? `Дэлгэцийн дараагийн алхам: ${step.time} ${step.title}${when}`
+    $('#lv-next').textContent = settings.qrOpen ? 'Зочид уншуулж дууссаны дараа «Дараагийн хэсэг рүү шилжих» дарна.' : step ? `Дэлгэцийн дараагийн алхам: ${step.time} ${step.title}${when}`
       : settings.luckyOpen ? `Сугалаа: машин гарч ирмэгц проектор дээр Space, эсвэл доорх «Азтан сугалах» хэсэгт «${$('#lk-draw').textContent}» дарна.` : 'Дэлгэцийн бүх алхам хийгдсэн.';
     $('#lv-next').classList.toggle('late', diff != null && diff <= 0 && diff > -60);
     $('#lv-go').hidden = !b || b.off;
     if (b) { $('#lv-go').textContent = b.text; $('#lv-go').dataset.action = step.action; }
+
+    const qr = actionButton('qr');
+    $('#qr-btn').textContent = qr.text;
+    $('#qr-btn').disabled = !!qr.off;
+    $('#qr-btn').classList.toggle('ghost', !settings.qrOpen);
+    $('#qr-named').textContent = `${live.guests.linked} / ${live.guests.guests}`;
 
     const checks = [];
     const add = (ok, good, bad) => checks.push(`<li${ok ? '' : ' class="bad"'}>${esc(ok ? good : bad)}</li>`);
@@ -271,7 +285,7 @@
   // хоёр дахь товшилт дөнгөж эхэлсэн бичлэг, тоолуур, сугалааг буцааж зогсоохгүй
   let pressed = -1000;
   addEventListener('click', (e) => {
-    if (!e.target.closest('#program button, #lk-stage, #cd-start, #cd-stop')) return;
+    if (!e.target.closest('#program button, #qr-btn, #lk-stage, #cd-start, #cd-stop')) return;
     if (e.timeStamp - pressed < 1000) e.stopPropagation();
     else pressed = e.timeStamp;
   }, true);
@@ -305,8 +319,14 @@
   let film = null;
   let programDirty = false;
   let candidateCount = 0;
-  const ACTIONS = { vote: 'Санал', film1: 'Бичлэг 1', film2: 'Бичлэг 2', reveal: 'Тодруулга', lucky: 'Сугалаа' };
+  const ACTIONS = { qr: 'QR', vote: 'Санал', film1: 'Бичлэг 1', film2: 'Бичлэг 2', reveal: 'Тодруулга', lucky: 'Сугалаа' };
   function actionButton(action) {
+    if (action === 'qr') {
+      return settings.qrOpen
+        ? { text: 'Дараагийн хэсэг рүү шилжих ›', stop: true, run: () => call('/api/admin/qr-stage', { method: 'POST', body: { open: false } }), msg: 'QR код хаагдаж, проектор санал хураалтын дэлгэц рүү шилжлээ.' }
+        : { text: 'QR код гаргах', off: settings.revealed || settings.luckyOpen || !!settings.revealAt,
+          run: () => call('/api/admin/qr-stage', { method: 'POST', body: { open: true } }), msg: 'QR код проектор дээр гарлаа.' };
+    }
     if (action === 'vote') {
       if (settings.votingOpen) return { text: '✓ Санал хураалт нээлттэй', off: true };
       return { text: 'Санал хураалт нээх', off: settings.revealed || !candidateCount, msg: 'Санал хураалт нээгдлээ.',
@@ -359,9 +379,12 @@
     if (btn) runAction(btn, $('#p-msg'));
   });
 
+  $('#qr-btn').addEventListener('click', (e) => runAction(e.currentTarget, $('#qr-msg')));
+
   $('#p-text').addEventListener('input', () => { programDirty = true; });
   // Дэлгэц багана хоосон бол гарчгаас нь таана (Excel-ийн хөтөлбөрт энэ багана байхгүй)
   function guessAction(title) {
+    if (/^угтах|\bqr\b/i.test(title)) return 'qr';
     if (/^хөтлөгчийн үг/i.test(title)) return 'vote';
     if (/нээлтийн бичлэг/i.test(title)) return 'film1';
     if (/^оргилуун/i.test(title)) return 'film2';
@@ -665,7 +688,7 @@
     return data;
   }
   $('#lk-stage').addEventListener('click', async () => {
-    if (!settings.luckyOpen && !sure('lucky')) return;
+    if (!settings.luckyOpen && !(await sure('lucky'))) return;
     try {
       applyOverview(await luckyStage(!settings.luckyOpen));
     } catch (err) {
@@ -741,7 +764,7 @@
     return call('/api/admin/countdown', { method: 'POST' });
   }
   $('#cd-start').addEventListener('click', async () => {
-    if (!sure('reveal')) return;
+    if (!(await sure('reveal'))) return;
     try {
       applyOverview(await startCountdown());
       say($('#ctrl-msg'), 'Тоолуур эхэллээ. Хугацаа дуусахад ялагчид автоматаар тодорно.');

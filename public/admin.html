@@ -64,6 +64,8 @@
     .lk-tables li { margin: 6px 0; }
     @media (max-width: 760px) { .lk-tables { grid-template-columns: minmax(0, 1fr); } }
     .party .setup { display: none; }
+    .qr-row { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; }
+    .qr-row img { background: #fff; padding: 13px; border-radius: 10px; box-sizing: border-box; }
     .live-now { display: flex; gap: 14px 28px; align-items: center; flex-wrap: wrap; }
     .live-now .stat { font-size: 64px; font-variant-numeric: tabular-nums; }
     .live-now > div:nth-child(2) { flex: 1; min-width: 260px; }
@@ -167,13 +169,24 @@
       </section>
 
       <section class="block">
+        <h2>QR код</h2>
+        <p class="hint">Проектор дээр QR кодыг томоор гаргана. Зочид утсаараа уншуулж, нэрээ сонгоно — санал хураалт нээгдэхээс өмнө ч болно. Уншуулж дууссаны дараа «Дараагийн хэсэг рүү шилжих» дарна. Санал хураалт, бичлэг, тоолуур эсвэл сугалаа эхлүүлэхэд QR код өөрөө хаагдана.</p>
+        <div class="qr-row">
+          <img src="/img/qr.png" alt="tinyurl.com/jinjil2027 руу орох QR код" width="132" height="132">
+          <div><div class="stat" id="qr-named">0</div><small class="hint">зочин нэрээ сонгосон</small></div>
+          <button class="btn ghost" id="qr-btn" type="button" data-action="qr">QR код гаргах</button>
+        </div>
+        <p class="msg" id="qr-msg" role="status"></p>
+      </section>
+
+      <section class="block">
         <h2>Баярын хөтөлбөр</h2>
         <p class="hint">Товчтой мөрүүд <a href="/reveal" target="_blank">проекторын дэлгэц</a> дээр гарна. Баяр эхлэхээс өмнө тэр хуудсыг нээж, хоёр бичлэг <b>бэлэн болохыг хүлээгээд</b> эхлүүлэх товчийг дарна — эс бөгөөс браузер бичлэгийн дууг хаадаг. Проекторын хуудас зөвхөн нэг цонхонд нээлттэй байна, эс бөгөөс дуу давхарлана. Тэр хуудсан дээр <b>1</b>, <b>2</b> товчоор бичлэг эхлүүлж, <b>0</b> эсвэл <b>Esc</b>-ээр зогсоож болно.</p>
         <ul class="program" id="program"></ul>
         <p class="msg" id="p-msg"></p>
         <details>
           <summary>Хөтөлбөр засах</summary>
-          <p class="hint">Мөр бүрт: <b>Цаг, Хөтөлбөр, Хариуцагч, Тайлбар, Дэлгэц</b> (Excel-ээс хуулж болно). Дэлгэц баганад: Санал, Бичлэг 1, Бичлэг 2, Тодруулга эсвэл Сугалаа.</p>
+          <p class="hint">Мөр бүрт: <b>Цаг, Хөтөлбөр, Хариуцагч, Тайлбар, Дэлгэц</b> (Excel-ээс хуулж болно). Дэлгэц баганад: QR, Санал, Бичлэг 1, Бичлэг 2, Тодруулга эсвэл Сугалаа.</p>
           <label class="visually-hidden" for="p-text">Хөтөлбөр</label>
           <textarea id="p-text" spellcheck="false"></textarea>
           <div class="row-actions"><button class="btn" type="button" id="p-save">Хөтөлбөрийг хадгалах</button></div>
