@@ -129,18 +129,37 @@
   // гараар хаасан (тэнцлийг урьдчилж харах) эсвэл сугалаа эхэлсэн бол дууссанд тооцно.
   const voteOver = () => {
     const at = minutes((program.find((p) => p.action === 'reveal') || {}).time);
-    return isDone('lucky') || (live.totalVoters > 0 && at != null && at - ubNow() <= 15);
+    return isDone('lucky') || (live.totalVoters > 0 && at != null && at + shift() - ubNow() <= 15);
   };
-  // Хөтөлбөр эхлэхээс 5-аас дээш минутын өмнөх бичлэг, сугалаа бол туршилт (дуу, дүрс, машиныг шалгасан)
-  // (QR код зочид угтах үед гардаг тул эхлэлийг нь өөрийнх нь мөрөөр тооцно)
-  const trial = (at, first = program.find((p) => p.action && p.action !== 'qr')) => {
-    const now = Date.now() + serverOffset;
-    const begin = now - (now % 60000) - (ubNow() - minutes((first || {}).time) + 5) * 60000;
-    return now >= begin && Date.parse(at) < begin;
+  // Баяр хуваариас эрт, хожуу эхэлж болох тул эхлэлийг цагаар биш, санал хураалт анх нээгдсэнээр тооцно.
+  // Түүнээс 10-аас дээш минутын өмнөх бичлэг, сугалаа бол туршилт (дуу, дүрс, машиныг шалгасан).
+  const trial = (at) => {
+    if (!at || !program.some((p) => p.action === 'vote')) return false;
+    if (!live.played.vote) return !settings.votingOpen;
+    return Date.parse(at) < Date.parse(live.played.vote) - 10 * 60000;
   };
+  // Бодит явц хуваариас хэдэн минут зөрж байна (+ хоцорсон, − түрүүлсэн): хамгийн сүүлийн хийсэн алхмаар
+  function shift() {
+    const done = { vote: live.played.vote, film1: live.played[1], film2: live.played[2], reveal: settings.revealed && live.played.reveal };
+    let by = 0;
+    for (const p of program) {
+      const due = minutes(p.time);
+      if (done[p.action] && due != null && !trial(done[p.action])) by = minutes(ubTime(Date.parse(done[p.action]))) - due;
+    }
+    return Math.abs(by) <= 180 ? by : 0; // өдрийн туршилт хуваарийг хөдөлгөхгүй
+  }
+  // Нээсэн санал хураалтыг дундуур нь хаасан: дараагийн алхам нь дахин нээх, хуваарийн цаг хамаагүй
+  const reopening = (step) => !!step && step.action === 'vote' && !!live.played.vote;
+  // Хөтөлбөрийн аль мөрөнд явж байна: зөрүүг тооцно, хийгдээгүй алхмыг өнгөрөөхгүй
+  function programNow() {
+    const step = nextStep();
+    const due = step && step.action !== 'qr' && !reopening(step) ? minutes(step.time) : null;
+    const now = ubNow() - shift();
+    return due != null && now > due ? due : now;
+  }
   const drawn = () => live.lucky.draws.some((d) => !trial(d.at)); // жинхэнэ сугалаа эхэлсэн
   const isDone = (action) => ({
-    qr: () => !!live.played.qr && !trial(live.played.qr, program.find((p) => p.action === 'qr')),
+    qr: () => !!live.played.qr && Date.now() + serverOffset - Date.parse(live.played.qr) < 90 * 60000, // түүнээс өмнөх нь туршилт
     vote: () => settings.votingOpen || settings.revealed || live.round.n > 1 || voteOver(),
     film1: () => !!live.played[1],
     film2: () => !!live.played[2],
@@ -160,7 +179,8 @@
     if (settings.qrOpen) return steps.find((p) => p.action === 'qr') || { action: 'qr', time: '', title: 'QR код' };
     if (vote && !isDone('vote')) {
       const qr = steps.slice(0, steps.indexOf(vote)).find((p) => p.action === 'qr');
-      return qr && !isDone('qr') ? qr : vote; // бичлэгийг түрүүлж тоглуулсан ч санал хураалтыг алгасахгүй
+      const late = minutes(vote.time) != null && ubNow() >= minutes(vote.time); // эхлэх цаг болсон бол QR-ыг алгасна
+      return qr && !isDone('qr') && !late ? qr : vote; // бичлэгийг түрүүлж тоглуулсан ч санал хураалтыг алгасахгүй
     }
     let last = -1;
     steps.forEach((p, i) => { if (isDone(p.action) && !trial(live.played[p.action.slice(4)])) last = i; });
@@ -177,7 +197,7 @@
     if (part && live.played[part]) return ask(`Энэ бичлэг ${ubTime(Date.parse(live.played[part]))}-д тоглосон. Дахин тоглуулах уу?`);
     const row = program.find((p) => p.action === action);
     const at = row && minutes(row.time);
-    if (at != null && at - ubNow() > 15) return ask(`«${row.title}» хөтөлбөрт ${/\d{1,2}:\d{2}/.exec(row.time)[0]} цагт байна, одоо ${ubTime(Date.now() + serverOffset)}. Одоо эхлүүлэх үү?`);
+    if (at != null && at + shift() - ubNow() > 15) return ask(`«${row.title}» хөтөлбөрт ${/\d{1,2}:\d{2}/.exec(row.time)[0]} цагт байна, одоо ${ubTime(Date.now() + serverOffset)}. Одоо эхлүүлэх үү?`);
     return true;
   }
 
@@ -191,24 +211,29 @@
 
     const screenOn = live.screens[0];
     const playing = screenOn && screenOn.playing;
+    const by = shift();
+    const pace = Math.abs(by) < 5 ? '' : ` · ${Math.abs(by)} минут ${by > 0 ? 'хоцорч' : 'түрүүлж'} явна`;
+    const row = programNow();
     const start = program.map((p) => minutes(p.time));
-    const at = program.map((p, i) => i).filter((i) => start[i] != null && now >= start[i] && now < endOf(i, start));
+    const at = program.map((p, i) => i).filter((i) => start[i] != null && row >= start[i] && row < endOf(i, start));
     let text = at.length ? `Хөтөлбөрөөр одоо: ${program[at[at.length - 1]].title}` : 'Хөтөлбөрөөр одоо: —';
     if (film) {
       const left = playing && playing.d ? Math.max(0, playing.d - playing.t - (Date.now() + serverOffset - screenOn.at) / 1000) : null;
       text = `${film.part === 1 ? 'Нээлтийн' : 'Тоололтын'} бичлэг явж байна${left != null ? ` — ${Shine.clock(left * 1000)} үлдсэн` : ''}`;
     } else if (settings.qrOpen) text = `Проектор дээр QR код байна — ${live.guests.linked} зочин нэрээ сонгосон`;
     else if (deadline != null) text = `Тодруулга хүртэл ${Shine.clock(Math.max(0, deadline - Date.now()))}`;
-    $('#lv-now').textContent = text;
+    $('#lv-now').textContent = text + pace;
 
     const step = nextStep();
     const b = step && actionButton(step.action);
-    const due = step && minutes(step.time);
+    const planned = step && !reopening(step) ? minutes(step.time) : null;
+    const due = planned == null ? null : planned + by;
     const diff = due == null ? null : due - now;
+    const about = due == null || !pace ? '' : ` (одоогийн явцаар ~${String(Math.floor(due / 60) % 24).padStart(2, '0')}:${String(due % 60).padStart(2, '0')})`;
     const when = diff == null ? '' : diff > 60 ? '' : diff > 0 ? ` — ${diff} минутын дараа` : diff === 0 ? ' — яг одоо' : ` — ${-diff} минут хоцорч байна`;
-    $('#lv-next').textContent = settings.qrOpen ? 'Зочид уншуулж дууссаны дараа «Дараагийн хэсэг рүү шилжих» дарна.' : step ? `Дэлгэцийн дараагийн алхам: ${step.time} ${step.title}${when}`
+    $('#lv-next').textContent = settings.qrOpen ? 'Зочид уншуулж дууссаны дараа «Дараагийн хэсэг рүү шилжих» дарна.' : reopening(step) ? 'Санал хураалт хаалттай байна. Үргэлжлүүлэх бол дахин нээнэ.' : step ? `Дэлгэцийн дараагийн алхам: ${step.time} ${step.title}${about}${when}`
       : settings.luckyOpen ? `Сугалаа: машин гарч ирмэгц проектор дээр Space, эсвэл доорх «Азтан сугалах» хэсэгт «${$('#lk-draw').textContent}» дарна.` : 'Дэлгэцийн бүх алхам хийгдсэн.';
-    $('#lv-next').classList.toggle('late', diff != null && diff <= 0 && diff > -60);
+    $('#lv-next').classList.toggle('late', diff != null && diff <= 0 && diff > -180);
     $('#lv-go').hidden = !b || b.off;
     if (b) { $('#lv-go').textContent = b.text; $('#lv-go').dataset.action = step.action; }
 
@@ -220,13 +245,17 @@
 
     const checks = [];
     const add = (ok, good, bad) => checks.push(`<li${ok ? '' : ' class="bad"'}>${esc(ok ? good : bad)}</li>`);
-    // санал хураалтыг нээхээ мартсан эсвэл андуурч хаасан бол бүх утас хүлээсээр үлдэнэ
-    const voteAt = minutes((program.find((p) => p.action === 'vote') || {}).time);
+    // туршилтын санал, тоглуулсан бичлэг, азтан баярт үлдвэл дүн, дараагийн алхмыг буруу болгоно
+    const first = minutes((program.find((p) => p.action && p.action !== 'qr') || {}).time);
+    if (first != null && first - now > 60 && (live.totalVoters || live.lucky.draws.length || live.played.vote || settings.revealed)) {
+      add(false, '', `Туршилтын мэдээлэл үлдсэн (${live.totalVoters} санал, ${live.lucky.draws.length} азтан): туршиж дуусаад баярын горимыг унтрааж, «Туршилтыг цэвэрлэж, баярт бэлтгэх» дарна`);
+    }
     // цуцлаагүй үлдсэн туршилтын азтаны утсанд алтан тасалбар, сугалааны эхэнд проектор дээр нэр нь гарна
     if (live.lucky.draws.length && !drawn()) {
       add(false, '', `Туршилтын ${live.lucky.draws.length} азтан үлдсэн: утсанд нь алтан тасалбар гарна. Доорх «Азтан сугалах» хэсэгт «Сүүлийн азтаныг цуцлах» дарна`);
     }
-    if (voteAt != null && now >= voteAt && !settings.votingOpen && !settings.revealed && live.round.n === 1 && !drawn()) {
+    // нээсний дараа андуурч хаасан бол бүх утас хүлээсээр үлдэнэ (хараахан нээгээгүйг «дараагийн алхам» сануулна)
+    if (live.played.vote && !settings.votingOpen && !settings.revealed && live.round.n === 1 && !drawn()) {
       add(false, '', 'Санал хураалт хаалттай: зочид одоо санал өгч чадахгүй. Нээх бол доорх хөтөлбөрийн «Санал хураалт нээх» товч');
     }
     add(!!screenOn, 'Проекторын дэлгэц холбогдсон', 'Проекторын дэлгэц холбогдоогүй: тэр компьютерийн браузерт энд нэвтэрч, «Проекторын дэлгэц»-ийг нээнэ');
@@ -307,7 +336,7 @@
     if (!(await ask(`УСТАНА: ${live.totalVoters} хүний санал, ${live.guests.linked} сонгосон нэр, ${live.lucky.draws.length} азтан. Баяр эхэлсэн бол «Үгүй» дарна уу!\n\nТуршилтын энэ бүхнийг устгаж, санал хураалтыг хаагаад баярын горимыг асаах уу? Зочид, нэр дэвшигч, хөтөлбөр хэвээр үлдэнэ. Буцаах боломжгүй.`))) return;
     try {
       applyOverview(await call('/api/admin/party-prepare', { method: 'POST' }));
-      say($('#lv-msg'), 'Бэлэн боллоо. Санал хураалт хаалттай — 19:00 цагт «Санал хураалт нээх» дарна.');
+      say($('#lv-msg'), 'Бэлэн боллоо. Санал хураалт хаалттай — баяр эхлэхэд «Санал хураалт нээх» дарна.');
     } catch (err) {
       say($('#lv-msg'), err.message, true);
     }
@@ -354,10 +383,11 @@
     return null;
   }
   // «19:05-19:10» → эхлэх, дуусах минут. Дуусах цаггүй бол дараагийн мөр эхлэх хүртэл.
-  const minutes = (t) => { const m = /(\d{1,2}):(\d{2})/.exec(t || ''); return m ? m[1] * 60 + Number(m[2]) : null; };
+  // Шөнө дунд өнгөрсөн цаг (00:00–05:59) нь тэр оройн үргэлжлэл.
+  const minutes = (t) => { const m = /(\d{1,2}):(\d{2})/.exec(t || ''); return m ? (m[1] < 6 ? Number(m[1]) + 24 : m[1]) * 60 + Number(m[2]) : null; };
   const endOf = (i, start) => minutes(program[i].time.split(/[-–]/)[1]) ?? start.slice(i + 1).find((x) => x != null && x > start[i]) ?? start[i] + 60;
   function renderProgram() {
-    const now = ubNow();
+    const now = programNow();
     const start = program.map((p) => minutes(p.time));
     const html = program.map((p, i) => {
       const end = start[i] == null ? 0 : endOf(i, start);
