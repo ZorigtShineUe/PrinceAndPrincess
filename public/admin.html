@@ -206,7 +206,7 @@
       <section class="block">
         <h2>Азтан сугалах</h2>
         <p class="hint">Ханхүү, гүнж тодорсны дараа. Доорх жагсаалтын зочин бүр сугалаанд орно. «Проекторыг сугалаа руу шилжүүлэх» дараад, машин дэлгэцэнд гармагц «Бариул татах» дарна (эндээс, эсвэл проектор дээр Space товч). Машин ~9 секунд эргээд нэг нэр дээр зогсоно. Азтан утсаа холбосон бол утсанд нь алтан тасалбар гарна. Олон удаа сугалж болно — азтан болсон хүн жагсаалтаас хасагдана.</p>
-        <p class="hint"><b>Боломж:</b> тэнхим бүр хүнийхээ тооноос үл хамааран ижил боломжтойгоор эхэлнэ. Удирдлагын баг үргэлж 10% бага. Тэнхимээс азтан тодрох бүрд тэр тэнхимийн боломж дараагийн сугалаанаас эхлэн 10%-аар буурна. Доорх хүснэгтэд <b>Жин</b> — тэнхимийн боломж азтан гараагүй тэнхимийнхтэй харьцуулахад, <b>Боломж</b> — дараагийн сугалаанд тэр тэнхимээс азтан тодрох магадлал.</p>
+        <p class="hint"><b>Боломж:</b> харьяалал бүр хүнийхээ тооноос үл хамааран ижил боломжтойгоор эхэлнэ. Удирдлагын баг үргэлж 10% бага. Харьяаллаас азтан тодрох бүрд тэр харьяаллын боломж дараагийн сугалаанаас эхлэн 10%-аар буурна. Доорх хүснэгтэд <b>Жин</b> — харьяаллын боломж азтан гараагүй харьяаллынхтай харьцуулахад, <b>Боломж</b> — дараагийн сугалаанд тэр харьяаллаас азтан тодрох магадлал.</p>
         <div class="controls">
           <div><div class="stat" id="lk-eligible">0</div><small class="hint">сугалаанд орох зочин</small></div>
           <div id="lk-winner" hidden><div class="stat" id="lk-winner-name"></div><small class="hint" id="lk-winner-note"></small></div>
@@ -218,21 +218,21 @@
         <p class="msg" id="lk-msg"></p>
         <div class="lk-tables">
           <div class="table-wrap"><table class="odds">
-            <thead><tr><th>Тэнхим</th><th>Үлдсэн</th><th>Азтан</th><th>Жин</th><th>Боломж</th></tr></thead>
+            <thead><tr><th>Харьяалал</th><th>Үлдсэн</th><th>Азтан</th><th>Жин</th><th>Боломж</th></tr></thead>
             <tbody id="lk-odds"></tbody>
           </table></div>
           <div id="lk-list-box" hidden><h3>Азтанууд</h3><ol id="lk-list"></ol></div>
         </div>
 
         <h2 style="margin-top:28px">Зочдын жагсаалт</h2>
-        <p class="hint">Excel файлаа (.xlsx) сонгоно, эсвэл мөрүүдээ хуулж (Ctrl+C) энд буулгана. Багана нь: <b>Тэнхим, Овог, Нэр</b> — тэнхимийг бүтэн нэрээр эсвэл товчлолоор нь бичнэ. Гарчиг мөртэй хуулбал баганын дараалал хамаагүй. Дугаар, ширээний баганыг алгасна. Нэрийн доор тэнхимийн товчлол өнгөтэйгөө гарна; товчлол, өнгийг доорх «Тэнхимүүд» хэсэгт засна. Хадгалахад жагсаалт бүхэлдээ солигдоно — аль хэдийн утсаа холбосон зочид (нэр нь ижил бол) холбоотой хэвээр үлдэнэ. Зочид санал өгөх хуудсан дээр нэрээ сонгож утсаа холбоно.</p>
+        <p class="hint">Excel файлаа (.xlsx) сонгоно, эсвэл мөрүүдээ хуулж (Ctrl+C) энд буулгана. Багана нь: <b>Харьяалал, Овог, Нэр</b> — харьяаллыг бүтэн нэрээр эсвэл товчлолоор нь бичнэ. Гарчиг мөртэй хуулбал баганын дараалал хамаагүй. Дугаар, ширээний баганыг алгасна. Нэрийн доор харьяаллын товчлол өнгөтэйгөө гарна; товчлол, өнгийг доорх «Харьяаллууд» хэсэгт засна. Хадгалахад жагсаалт бүхэлдээ солигдоно — аль хэдийн утсаа холбосон зочид (нэр нь ижил бол) холбоотой хэвээр үлдэнэ. Зочид санал өгөх хуудсан дээр нэрээ сонгож утсаа холбоно.</p>
         <div class="controls" style="margin-bottom:14px">
           <div><div class="stat" id="g-total">0</div><small class="hint">зочин</small></div>
           <div><div class="stat" id="g-linked">0</div><small class="hint">утсаа холбосон</small></div>
         </div>
         <label class="visually-hidden" for="g-paste">Зочдын жагсаалт</label>
         <ul class="g-depts" id="g-depts"></ul>
-        <textarea id="g-paste" class="setup" spellcheck="false" placeholder="Математикийн тэнхим&#9;Батболд&#9;Тэмүүлэн&#10;Химийн тэнхим&#9;Энхтөр&#9;Номин&#10;Физикийн тэнхим&#9;Ганзориг&#9;Билгүүн"></textarea>
+        <textarea id="g-paste" class="setup" spellcheck="false" placeholder="Математик&#9;Батболд&#9;Тэмүүлэн&#10;Хими&#9;Энхтөр&#9;Номин&#10;Физик&#9;Ганзориг&#9;Билгүүн"></textarea>
         <p class="msg err" id="g-same" hidden></p>
         <div class="row-actions">
           <label class="btn ghost setup">Excel файл сонгох<input type="file" id="g-file" class="visually-hidden" accept=".xlsx,.xlsm,.csv,.txt,.tsv"></label>
@@ -243,20 +243,20 @@
         <h3>Нэр чөлөөлөх</h3>
         <p class="hint">Зочин нэрээ сонгох гэтэл «өөр утсаар сонгогдсон» гэвэл нэрийг нь хайж чөлөөлнө. Зочны <b>утас солигдсон</b> бол «Чөлөөлөх» — өгсөн санал нь хэвээр. <b>Өөр хүн нэрийг нь авсан</b> бол «Саналыг цуцалж чөлөөлөх» — зочин өөрөө дахин санал өгнө.</p>
         <label class="visually-hidden" for="g-find">Нэрээ сонгосон зочдоос хайх</label>
-        <input type="text" id="g-find" placeholder="Нэр эсвэл тэнхимээр хайх" autocomplete="off">
+        <input type="text" id="g-find" placeholder="Нэр эсвэл харьяаллаар хайх" autocomplete="off">
         <ul class="g-release" id="g-release"></ul>
         <p class="msg" id="g-rel-msg" role="status"></p>
       </section>
 
       <section class="block setup">
-        <h2>Тэнхимүүд</h2>
-        <p class="hint">Энд бүртгэсэн тэнхимүүд нэр дэвшигчийн хүснэгтэд жагсаалтаар гарна. Зочид эхлээд тэнхимээ сонгоод, дараа нь тухайн тэнхимийн нэр дэвшигчээс сонгоно. <b>Өнгө, товчлол</b> нь азтан сугалаанд зочны нэрийн доор гарна.</p>
+        <h2>Харьяаллууд</h2>
+        <p class="hint">Энд бүртгэсэн харьяаллууд нэр дэвшигчийн хүснэгтэд жагсаалтаар гарна. Зочид эхлээд харьяаллаа сонгоод, дараа нь тухайн харьяаллын нэр дэвшигчээс сонгоно. <b>Өнгө, товчлол</b> нь азтан сугалаанд зочны нэрийн доор гарна.</p>
         <ul class="dept-list" id="dept-list"></ul>
         <form class="dept-form" id="dept-form">
-          <label class="visually-hidden" for="dept-name">Шинэ тэнхимийн нэр</label>
-          <input type="text" id="dept-name" placeholder="Жишээ: Биологийн тэнхим" autocomplete="off">
-          <button class="btn ghost" type="submit">Тэнхим нэмэх</button>
-          <button class="btn" type="button" id="dept-save">Тэнхимүүдийг хадгалах</button>
+          <label class="visually-hidden" for="dept-name">Шинэ харьяаллын нэр</label>
+          <input type="text" id="dept-name" placeholder="Жишээ: Биологи" autocomplete="off">
+          <button class="btn ghost" type="submit">Харьяалал нэмэх</button>
+          <button class="btn" type="button" id="dept-save">Харьяаллуудыг хадгалах</button>
         </form>
         <p class="msg" id="dept-msg"></p>
       </section>
@@ -265,7 +265,7 @@
         <h2>Нэр дэвшигчид</h2>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Төрөл</th><th>Тэнхим</th><th>Овог</th><th>Нэр</th><th><span class="visually-hidden">Устгах</span></th></tr></thead>
+            <thead><tr><th>Төрөл</th><th>Харьяалал</th><th>Овог</th><th>Нэр</th><th><span class="visually-hidden">Устгах</span></th></tr></thead>
             <tbody id="rows"></tbody>
           </table>
         </div>
@@ -279,10 +279,10 @@
 
       <section class="block setup">
         <h2>Хүснэгтээс оруулах</h2>
-        <p class="hint">Excel файлаа (.xlsx) сонгоно, эсвэл мөрүүдээ хуулж (Ctrl+C) энд буулгана (Ctrl+V). Багана нь: <b>Тэнхим, Овог, Нэр, Хүйс</b>. Эрэгтэй (эр) — ханхүү, эмэгтэй (эм) — гүнж болно; оронд нь <b>Төрөл</b> (Ханхүү / Гүнж) гэсэн багана байж болно. Гарчиг мөртэй бол баганын дараалал хамаагүй.</p>
+        <p class="hint">Excel файлаа (.xlsx) сонгоно, эсвэл мөрүүдээ хуулж (Ctrl+C) энд буулгана (Ctrl+V). Багана нь: <b>Харьяалал, Овог, Нэр, Хүйс</b>. Эрэгтэй (эр) — ханхүү, эмэгтэй (эм) — гүнж болно; оронд нь <b>Төрөл</b> (Ханхүү / Гүнж) гэсэн багана байж болно. Гарчиг мөртэй бол баганын дараалал хамаагүй.</p>
         <div class="paste-grid">
           <label class="visually-hidden" for="paste">Хүснэгтийн мөрүүд</label>
-          <textarea id="paste" placeholder="Математикийн тэнхим&#9;Батболд&#9;Тэмүүлэн&#10;Физикийн тэнхим&#9;Ганзориг&#9;Билгүүн"></textarea>
+          <textarea id="paste" placeholder="Математик&#9;Батболд&#9;Тэмүүлэн&#10;Физик&#9;Ганзориг&#9;Билгүүн"></textarea>
           <div class="side">
             <label for="paste-role">Хүйс, төрөл багана байхгүй бол:</label>
             <select id="paste-role"><option value="prince">Бүгд ханхүү</option><option value="princess">Бүгд гүнж</option></select>

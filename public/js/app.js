@@ -267,11 +267,11 @@
       </div>`;
   }
 
-  // ---------- та хэн бэ: эхлээд тэнхимээ, дараа нь нэрээ сонгоно ----------
-  // Өөр хүний нэрийг андуурч дарахгүйн тулд нэг удаад зөвхөн нэг тэнхимийн нэрс харагдана.
-  // Аль тэнхимд байгаагаа олохгүй хүн (жишээ нь удирдлагын багийн багш) нэрээрээ хайна.
+  // ---------- та хэн бэ: эхлээд харьяаллаа, дараа нь нэрээ сонгоно ----------
+  // Өөр хүний нэрийг андуурч дарахгүйн тулд нэг удаад зөвхөн нэг харьяаллын нэрс харагдана.
+  // Аль харьяалалд байгаагаа олохгүй хүн (жишээ нь удирдлагын багийн багш) нэрээрээ хайна.
   const FIND = Symbol('нэрээр хайх');
-  let idStep = null; // null — тэнхимүүд, FIND — хайлт, бусад нь сонгосон тэнхим
+  let idStep = null; // null — харьяаллууд, FIND — хайлт, бусад нь сонгосон харьяалал
   let idSince = 0; // энэ алхам гарч ирсэн мөч
   let idRows = '';
   let claiming = false;
@@ -295,7 +295,7 @@
       </section>`;
     $('#id-step').addEventListener('click', (e) => {
       const b = e.target.closest('button');
-      // тэнхимээ хоёр товшсон хүний хоёр дахь товшилт дөнгөж гарч ирсэн нэр дээр буухгүй
+      // харьяаллаа хоёр товшсон хүний хоёр дахь товшилт дөнгөж гарч ирсэн нэр дээр буухгүй
       if (!b || claiming || performance.now() - idSince < 400) return;
       if (b.dataset.guest) claim(b);
       else if (b.dataset.dept) openStep(b.dataset.dept, 1);
@@ -317,10 +317,10 @@
     idRows = '';
     const groups = guestGroups();
     const find = step === FIND;
-    const depts = step === null && groups.length > 1; // тэнхимгүй жагсаалт шууд нэрсээрээ гарна
+    const depts = step === null && groups.length > 1; // харьяалалгүй жагсаалт шууд нэрсээрээ гарна
     const box = $('#id-step');
     ballot.querySelector('.ballot-head').hidden = step !== null; // нэрс дэлгэцийн дээрээс эхэлнэ
-    $('#h-id').innerHTML = depts ? 'Таны тэнхим <small>эхлээд тэнхимээ сонгоно</small>'
+    $('#h-id').innerHTML = depts ? 'Таны харьяалал <small>эхлээд харьяаллаа сонгоно</small>'
       : `Таны нэр <small>${find ? 'нэрээрээ хайна' : 'жагсаалтаас сонгоно'}</small>`;
     box.innerHTML = `${step === null ? '' : `<div class="step-bar">
         <button type="button" class="back-btn" data-go="back">‹ Буцах</button>
@@ -330,7 +330,7 @@
       ${find ? '<input class="name-search" id="id-search" type="search" placeholder="Нэрээ бичнэ үү" aria-label="Нэрээрээ хайх" autocomplete="off" autocorrect="off" spellcheck="false">' : ''}
       <ul class="dept-menu" id="id-list"></ul>
       <p class="me-line" id="id-none" hidden>Ийм нэр олдсонгүй. Зохион байгуулагчид хандана уу.</p>
-      ${find ? '' : `<p class="id-foot">${depts ? 'Тэнхимээ олохгүй байна уу?' : 'Нэр тань энд алга уу?'} <button type="button" class="link-btn" data-go="find">Нэрээрээ хайх</button></p>`}
+      ${find ? '' : `<p class="id-foot">${depts ? 'Харьяаллаа олохгүй байна уу?' : 'Нэр тань энд алга уу?'} <button type="button" class="link-btn" data-go="find">Нэрээрээ хайх</button></p>`}
       ${step === null || (find && !state.me) ? `<p class="id-foot"><button type="button" class="link-btn" data-go="leave">${state.me ? '‹ Буцах' : 'Миний нэр жагсаалтад алга'}</button></p>` : ''}`;
     if (find) $('#id-search').addEventListener('input', fillStep);
     fillStep();
@@ -338,7 +338,7 @@
     slideIn(box, dir);
     const focus = find ? $('#id-search') : box.querySelector('.back-btn')
       || [...box.querySelectorAll('[data-dept]')].find((b) => b.dataset.dept === from);
-    if (dir < 0 && focus) focus.scrollIntoView({ block: 'center' }); // гарсан тэнхим нь харагдана
+    if (dir < 0 && focus) focus.scrollIntoView({ block: 'center' }); // гарсан харьяалал нь харагдана
     else scrollTo(0, 0);
     if (focus) focus.focus({ preventScroll: true });
     if (dir > 0) {
@@ -352,7 +352,7 @@
   function fillStep() {
     const groups = guestGroups();
     const find = idStep === FIND;
-    if (idStep !== null && !find && !groups.some(([d]) => d === idStep)) return openStep(null); // админ тэнхимийг нь өөрчилжээ
+    if (idStep !== null && !find && !groups.some(([d]) => d === idStep)) return openStep(null); // админ харьяаллыг нь өөрчилжээ
     let rows;
     if (idStep === null && groups.length > 1) {
       rows = groups.map(([d, people]) => {
@@ -494,7 +494,7 @@
       if (!contenders(role).length) {
         stepBox(role).innerHTML = `<p class="dept">Нэр дэвшигч хараахан бүртгэгдээгүй байна.</p>`;
       } else if (runoff) {
-        // дахин санал хураалтад тэнхим сонгохгүй — тэнцсэн хүмүүс дэлгэцийг тэнцүү хуваана
+        // дахин санал хураалтад харьяалал сонгохгүй — тэнцсэн хүмүүс дэлгэцийг тэнцүү хуваана
         renderPeople(role, null);
       } else {
         renderDepts(role);
@@ -513,7 +513,7 @@
   const stepBox = (role) => ballot.querySelector(`[data-step="${role}"]`);
   const deptName = (c) => c.department || OTHER_DEPT;
 
-  // Тэнхимүүд админы жагсаасан дарааллаар, жагсаалтад байхгүй нь араас, тэнхимгүй нь «Бусад»
+  // Харьяаллууд админы жагсаасан дарааллаар, жагсаалтад байхгүй нь араас, харьяалалгүй нь «Бусад»
   function groupByDept(list, deptOf) {
     const groups = new Map(departments.map((d) => [d, []]));
     for (const p of list) {
@@ -525,11 +525,11 @@
   }
   const deptGroups = (role) => groupByDept(contenders(role), (c) => c.department);
 
-  // 1-р алхам: тэнхим сонгох
+  // 1-р алхам: харьяалал сонгох
   const stepHint = (role, text) => { ballot.querySelector(`#h-${role} small`).textContent = text; };
   function renderDepts(role, focusDept) {
     const box = stepBox(role);
-    stepHint(role, 'нэр дэвшигчийн тэнхимийг сонгоно');
+    stepHint(role, 'нэр дэвшигчийн харьяаллыг сонгоно');
     const pick = picks[role];
     box.innerHTML = `<ul class="dept-menu">${deptGroups(role).map(([name, list]) => {
       const here = pick && deptName(pick) === name;
@@ -556,7 +556,7 @@
     }
   }
 
-  // 2-р алхам: тухайн тэнхимийн нэр дэвшигчид (dept === null бол бүгд — дахин санал хураалт)
+  // 2-р алхам: тухайн харьяаллын нэр дэвшигчид (dept === null бол бүгд — дахин санал хураалт)
   function renderPeople(role, dept) {
     const box = stepBox(role);
     stepHint(role, 'нэгийг сонгоно');

@@ -398,13 +398,13 @@
     $('#lk-list-box').hidden = !l.draws.length;
     $('#lk-list').innerHTML = l.draws.map((d) => `<li>${esc(d.name)} ${Shine.deptTag(d)}</li>`).join('');
     const pct = (x) => `${(x * 100).toFixed(1)}%`;
-    $('#lk-odds').innerHTML = l.odds.map((o) => `<tr><td>${o.dept ? `${Shine.deptTag(o)} ${esc(o.dept)}` : 'Тэнхимгүй'}</td>
+    $('#lk-odds').innerHTML = l.odds.map((o) => `<tr><td>${o.dept ? `${Shine.deptTag(o)} ${esc(o.dept)}` : 'Харьяалалгүй'}</td>
       <td>${o.people}</td><td>${o.wins || '—'}</td><td>${Math.round(o.weight * 1000) / 10}%</td><td><b>${pct(o.chance)}</b></td></tr>`).join('');
   }
 
   // ---------- зочдын жагсаалт ----------
   let guestsDirty = false;
-  // Excel-ийнхтэй ижил: тэнхим, овог, нэр — таб-аар тусгаарласан. Дутуу баганыг орхино.
+  // Excel-ийнхтэй ижил: харьяалал, овог, нэр — таб-аар тусгаарласан. Дутуу баганыг орхино.
   const guestLine = (g) => (g.dept ? [g.dept, g.lastName, g.firstName] : g.lastName ? [g.lastName, g.firstName] : [g.firstName]).join('\t');
   function renderGuests(g) {
     guestList = g.list;
@@ -414,7 +414,7 @@
     renderRelease();
     // засаж байх үед 5 секунд тутмын шинэчлэл бичсэнийг дарж бичихгүй
     if (!guestsDirty) $('#g-paste').value = g.list.map(guestLine).join('\n');
-    // тэнхим тус бүрийн товчлол, өнгө, зочдын тоо
+    // харьяалал тус бүрийн товчлол, өнгө, зочдын тоо
     const byDept = new Map();
     g.list.forEach((x) => { if (x.dept) byDept.set(x.dept, { ...x, n: (byDept.get(x.dept) || { n: 0 }).n + 1 }); });
     $('#g-depts').innerHTML = [...byDept.values()].map((d) => `<li>${Shine.deptTag(d)} ${esc(d.dept)} <small>${d.n}</small></li>`).join('');
@@ -425,9 +425,9 @@
     const some = (list) => list.slice(0, 5).map((x) => x.name).join(', ') + (list.length > 5 ? '…' : '');
     const noDept = g.list.filter((x) => !x.dept), noLast = g.list.filter((x) => !x.lastName);
     const notes = [
-      noDept.length && `Тэнхимгүй ${noDept.length} зочин: ${some(noDept)}. Нэрийн доор нь товчлол, өнгө гарахгүй.`,
+      noDept.length && `Харьяалалгүй ${noDept.length} зочин: ${some(noDept)}. Нэрийн доор нь товчлол, өнгө гарахгүй.`,
       noLast.length && `Овоггүй ${noLast.length} зочин: ${some(noLast)}.`,
-      same.length && `Нэр, тэнхим нь ижил зочид: ${same.map((n) => `${n} × ${count[n]}`).join(', ')}. Азтан болоход ялгагдахгүй.`,
+      same.length && `Нэр, харьяалал нь ижил зочид: ${same.map((n) => `${n} × ${count[n]}`).join(', ')}. Азтан болоход ялгагдахгүй.`,
     ].filter(Boolean);
     $('#g-same').hidden = !notes.length;
     $('#g-same').innerHTML = notes.map(esc).join('<br>');
@@ -466,11 +466,11 @@
 
   $('#g-paste').addEventListener('input', () => { guestsDirty = true; });
 
-  // Мөр бүр нэг зочин: «Тэнхим, Овог, Нэр». Гарчиг мөртэй бол баганууд ямар ч дараалалтай байж болно;
+  // Мөр бүр нэг зочин: «Харьяалал, Овог, Нэр». Гарчиг мөртэй бол баганууд ямар ч дараалалтай байж болно;
   // гарчиггүй бол тэнхимийн баганыг таньж олно (бүртгэлтэй нэр, товчлол эсвэл «… тэнхим» гэсэн үг).
   // Дугаар, ширээний баганыг алгасна.
   const HEADS = [
-    ['dept', /^(тэнхим|хэлтэс|алба|нэгж|баг|department|dept)(ийн нэр|ын нэр|ны нэр)?$/i],
+    ['dept', /^(харьяалал|харъяалал|тэнхим|хэлтэс|алба|нэгж|баг|department|dept)(ийн нэр|ын нэр|ны нэр)?$/i],
     ['last', /^(овог|эцэг\/эхийн нэр|last ?name|surname)$/i],
     ['first', /^(нэр|өөрийн нэр|first ?name|name)$/i],
     ['full', /^(овог,? ?нэр|нэрс|зочин|зочны нэр|full ?name)$/i],
@@ -515,7 +515,8 @@
     const initial = /^(\S{1,3}\.)\s*(\S.*)$/.exec(text);
     if (initial) return { lastName: initial[1], firstName: initial[2] };
     const words = text.split(/\s+/).filter(Boolean);
-    const firstName = words.pop() || '';
+    let firstName = words.pop() || '';
+    if (words.length > 1 && /^(II|III|IV|Jr\.?|Sr\.?)$/.test(firstName)) firstName = `${words.pop()} ${firstName}`; // «… Smith III»
     return { lastName: words.join(' '), firstName };
   }
   function parseGuests(text) {
@@ -529,7 +530,7 @@
       rows.shift();
       const nameCol = col('first') >= 0 ? col('first') : col('full');
       out = nameCol < 0 && col('last') < 0
-        ? parseGuestRows(rows.map((r) => r.filter((c, i) => head[i] !== 'skip' && head[i] !== 'role')), make) // зөвхөн «Тэнхим», «№» гэх мэт гарчиг
+        ? parseGuestRows(rows.map((r) => r.filter((c, i) => head[i] !== 'skip' && head[i] !== 'role')), make) // зөвхөн «Харьяалал», «№» гэх мэт гарчиг
         : rows.map((r) => make(r[col('dept')], r[col('last')], r[nameCol]));
     } else out = parseGuestRows(rows, make);
     // нэр хоосон, овог бичигдсэн бол түүнийг нэр гэж үзнэ
@@ -549,7 +550,7 @@
     }
     rows = rows.map((r) => r.filter((c, i) => !junk.has(i)));
     width = Math.max(0, ...rows.map((r) => r.length));
-    // тэнхимийн багана
+    // харьяаллын багана
     const share = (i, test) => {
       const cells = rows.map((r) => r[i]).filter(Boolean);
       return cells.length ? cells.filter(test).length / cells.length : 0;
@@ -563,7 +564,7 @@
     if (dept === undefined && width > 2) dept = 0;
     return rows.map((r) => {
       let at = dept;
-      if (r.length < width) at = r.findIndex((c) => isDept(c)); // богино мөр: тэнхим эсвэл овог дутуу
+      if (r.length < width) at = r.findIndex((c) => isDept(c)); // богино мөр: харьяалал эсвэл овог дутуу
       const rest = r.filter((c, i) => i !== at);
       const [a = '', b = ''] = rest;
       return make(at >= 0 ? r[at] : '', rest.length > 1 ? a : '', rest.length > 1 ? b : a);
@@ -580,13 +581,13 @@
       guestsDirty = false;
       const data = await call('/api/admin/guests', { method: 'PUT', body: { guests } });
       applyOverview(data);
-      // жагсаалтад байсан шинэ тэнхимүүд доорх тэнхимүүдэд нэмэгдэнэ
+      // жагсаалтад байсан шинэ харьяаллууд доорх харьяаллуудад нэмэгдэнэ
       const added = data.departments.filter((d) => !departments.some((x) => x.name === d.name || x.was === d.name));
       departments.push(...added.map((d) => ({ ...d, was: d.name })));
       renderDepartments();
       if (added.length) renderRows();
       say($('#g-msg'), `Хадгаллаа — ${guests.length} зочин.${added.length
-        ? ` Шинэ тэнхим: ${added.map((d) => `${d.name} (${d.abbr})`).join(', ')}. Товчлол, өнгийг доорх «Тэнхимүүд» хэсэгт засна.` : ''}`);
+        ? ` Шинэ харьяалал: ${added.map((d) => `${d.name} (${d.abbr})`).join(', ')}. Товчлол, өнгийг доорх «Харьяаллууд» хэсэгт засна.` : ''}`);
     } catch (err) {
       guestsDirty = true;
       say($('#g-msg'), err.message, true);
@@ -643,7 +644,7 @@
     }
   };
   $('#lk-undo').addEventListener('click', cancelLucky('/api/admin/lucky-undo',
-    'Сүүлийн азтаныг цуцлах уу? Нэр нь сугалаанд буцаж орно, тэнхимийнх нь боломж өмнөх хэмжээндээ буцна.', 'Сүүлийн азтаныг цуцаллаа.'));
+    'Сүүлийн азтаныг цуцлах уу? Нэр нь сугалаанд буцаж орно, харьяаллынх нь боломж өмнөх хэмжээндээ буцна.', 'Сүүлийн азтаныг цуцаллаа.'));
   $('#lk-reset').addEventListener('click', cancelLucky('/api/admin/lucky-reset',
     'БҮХ азтаныг цуцлаад эхнээс нь эхлэх үү? Энэ үйлдлийг буцаах боломжгүй.', 'Бүх азтаныг цуцаллаа. Сугалаа эхнээсээ эхэлнэ.'));
 
@@ -825,14 +826,14 @@
         <td><select data-f="role" aria-label="Төрөл">
           <option value="prince"${r.role === 'prince' ? ' selected' : ''}>Ханхүү</option>
           <option value="princess"${r.role === 'princess' ? ' selected' : ''}>Гүнж</option></select></td>
-        <td><select data-f="department" aria-label="Тэнхим">${deptOptions(r.department)}</select></td>
+        <td><select data-f="department" aria-label="Харьяалал">${deptOptions(r.department)}</select></td>
         <td><input type="text" data-f="lastName" value="${esc(r.lastName)}" aria-label="Овог"></td>
         <td><input type="text" data-f="firstName" value="${esc(r.firstName)}" aria-label="Нэр"></td>
         <td><button class="icon-btn" type="button" data-del title="Мөр устгах" aria-label="Мөр устгах">🗑</button></td>`;
       tr.querySelectorAll('[data-f]').forEach((inp) =>
         inp.addEventListener('input', () => {
           r[inp.dataset.f] = inp.value;
-          if (inp.dataset.f === 'department') renderDepartments(); // тэнхим тус бүрийн тоо шинэчлэгдэнэ
+          if (inp.dataset.f === 'department') renderDepartments(); // харьяалал тус бүрийн тоо шинэчлэгдэнэ
           dirty();
         }));
       tr.querySelector('[data-del]').addEventListener('click', () => {
@@ -851,18 +852,18 @@
     say($('#save-msg'), 'Өөрчлөлтийг хадгалахын тулд «Хадгалах» дарна уу.');
   }
 
-  // ---------- тэнхимүүд ----------
+  // ---------- харьяаллууд ----------
   function deptOptions(selected) {
     const names = departments.map((d) => d.name);
     const list = selected && !names.includes(selected) ? [...names, selected] : names;
-    return `<option value="">— Тэнхим сонгох —</option>` + list.map((d) =>
+    return `<option value="">— Харьяалал сонгох —</option>` + list.map((d) =>
       `<option value="${esc(d)}"${d === selected ? ' selected' : ''}>${esc(d)}</option>`).join('');
   }
 
   function renderDepartments() {
     const box = $('#dept-list');
     if (!departments.length) {
-      box.innerHTML = '<p class="hint">Тэнхим алга. Доор нэрийг нь бичээд «Тэнхим нэмэх» дарна уу.</p>';
+      box.innerHTML = '<p class="hint">Харьяалал алга. Доор нэрийг нь бичээд «Харьяалал нэмэх» дарна уу.</p>';
       return;
     }
     box.innerHTML = departments.map((d, i) => {
@@ -894,8 +895,8 @@
     box.querySelectorAll('[data-remove]').forEach((b) => b.addEventListener('click', () => {
       const d = departments[+b.dataset.remove];
       const used = rows.filter((r) => r.department === d.name).length;
-      if (used) return say($('#dept-msg'), `«${d.name}»-д ${used} нэр дэвшигч бүртгэлтэй тул эхлээд тэднийг өөр тэнхимд шилжүүлнэ үү.`, true);
-      if (guestsIn(d)) return say($('#dept-msg'), `«${d.name}»-д ${guestsIn(d)} зочин бүртгэлтэй тул эхлээд зочдын жагсаалтад тэнхимийг нь солино уу.`, true);
+      if (used) return say($('#dept-msg'), `«${d.name}»-д ${used} нэр дэвшигч бүртгэлтэй тул эхлээд тэднийг өөр харьяалалд шилжүүлнэ үү.`, true);
+      if (guestsIn(d)) return say($('#dept-msg'), `«${d.name}»-д ${guestsIn(d)} зочин бүртгэлтэй тул эхлээд зочдын жагсаалтад харьяаллыг нь солино уу.`, true);
       departments.splice(+b.dataset.remove, 1);
       renderDepartments();
       renderRows();
@@ -904,9 +905,9 @@
     box.querySelectorAll('[data-rename]').forEach((b) => b.addEventListener('click', () => {
       const d = departments[+b.dataset.rename];
       const old = d.name;
-      const name = (prompt('Тэнхимийн шинэ нэр', old) || '').replace(/\s+/g, ' ').trim();
+      const name = (prompt('Харьяаллын шинэ нэр', old) || '').replace(/\s+/g, ' ').trim();
       if (!name || name === old) return;
-      if (departments.some((x) => x.name === name)) return say($('#dept-msg'), `«${name}» тэнхим аль хэдийн байна.`, true);
+      if (departments.some((x) => x.name === name)) return say($('#dept-msg'), `«${name}» харьяалал аль хэдийн байна.`, true);
       d.name = name;
       rows.forEach((r) => { if (r.department === old) r.department = name; });
       renderDepartments();
@@ -930,9 +931,9 @@
     e.preventDefault();
     const name = $('#dept-name').value.trim();
     if (!name) return;
-    if (!addDepartment(name)) return say($('#dept-msg'), `«${name}» тэнхим аль хэдийн байна.`, true);
+    if (!addDepartment(name)) return say($('#dept-msg'), `«${name}» харьяалал аль хэдийн байна.`, true);
     $('#dept-name').value = '';
-    say($('#dept-msg'), `«${name}» нэмэгдлээ. Товчлолыг нь бичээд «Тэнхимүүдийг хадгалах» дарна уу (хоосон бол автоматаар бүрдэнэ).`);
+    say($('#dept-msg'), `«${name}» нэмэгдлээ. Товчлолыг нь бичээд «Харьяаллуудыг хадгалах» дарна уу (хоосон бол автоматаар бүрдэнэ).`);
     renderDepartments();
     renderRows();
     dirty();
@@ -949,7 +950,7 @@
   async function save() {
     const abbrs = departments.map((d) => d.abbr).filter(Boolean);
     const twice = abbrs.find((a, i) => abbrs.indexOf(a) !== i);
-    if (twice) throw new Error(`«${twice}» товчлол хоёр тэнхимд давхардсан байна. Тэнхим бүрт өөр товчлол өгнө үү.`);
+    if (twice) throw new Error(`«${twice}» товчлол хоёр харьяалалд давхардсан байна. Харьяалал бүрт өөр товчлол өгнө үү.`);
     const missing = rows.filter((r) => !String(r.firstName || '').trim()).length;
     const noDept = rows.filter((x) => String(x.firstName || '').trim() && !x.department).length;
     const r = await call('/api/admin/candidates', { method: 'PUT', body: { candidates: rows, departments } });
@@ -960,7 +961,7 @@
     renderRows();
     renderDepartments();
     if (noDept) {
-      return say($('#save-msg'), `Хадгаллаа. ${noDept} нэр дэвшигчид тэнхим сонгоогүй байна — тэд «Бусад» хэсэгт харагдана.`, true);
+      return say($('#save-msg'), `Хадгаллаа. ${noDept} нэр дэвшигчид харьяалал сонгоогүй байна — тэд «Бусад» хэсэгт харагдана.`, true);
     }
     say($('#save-msg'), missing
       ? `Хадгаллаа. Нэр бичээгүй ${missing} мөрийг алгаслаа.`
@@ -969,11 +970,11 @@
 
   $('#save').addEventListener('click', () => save().catch((err) => say($('#save-msg'), err.message, true)));
   $('#dept-save').addEventListener('click', () => save()
-    .then(() => say($('#dept-msg'), 'Тэнхимүүдийг хадгаллаа.'))
+    .then(() => say($('#dept-msg'), 'Харьяаллуудыг хадгаллаа.'))
     .catch((err) => say($('#dept-msg'), err.message, true)));
 
   // ---------- Excel / CSV-ээс оруулах ----------
-  // Гарчиг мөртэй бол багана ямар ч дараалалтай байж болно. Гарчиггүй бол: (Төрөл,) Тэнхим, Овог, Нэр —
+  // Гарчиг мөртэй бол багана ямар ч дараалалтай байж болно. Гарчиггүй бол: (Төрөл,) Харьяалал, Овог, Нэр —
   // төрөл/хүйсийн нүд хаана ч байсан таньж авна. noRole: төрөл нь танигдаагүй мөрийн тоо.
   function parseTable(text, defaultRole) {
     let rows = ShineSheet.split(text);
@@ -1016,16 +1017,21 @@
 
   $('#import').addEventListener('click', () => {
     const { rows: added, noRole } = parseTable($('#paste').value, $('#paste-role').value);
-    if (!added.length) return say($('#import-msg'), 'Унших мөр олдсонгүй. Тэнхим, овог, нэр гэсэн баганатай эсэхийг шалгана уу.', true);
+    if (!added.length) return say($('#import-msg'), 'Унших мөр олдсонгүй. Харьяалал, овог, нэр гэсэн баганатай эсэхийг шалгана уу.', true);
     rows = $('#paste-replace').checked ? added : rows.concat(added);
-    // хүснэгтэд байсан шинэ тэнхимүүдийг жагсаалтад автоматаар нэмнэ
+    // хүснэгтэд байсан шинэ харьяаллуудыг жагсаалтад автоматаар нэмнэ
     const newDepts = [...new Set(added.map((r) => r.department))].filter((d) => addDepartment(d));
+    if ($('#paste-replace').checked) { // бүхэлд нь сольсон бол зочдод файлын дарааллаар харагдана
+      const order = [...new Set(added.map((r) => r.department))];
+      const at = (d) => (order.includes(d.name) ? order.indexOf(d.name) : order.length);
+      departments.sort((a, b) => at(a) - at(b));
+    }
     renderDepartments();
     renderRows();
     $('#paste').value = '';
     const princes = added.filter((r) => r.role === 'prince').length;
     const guessed = noRole && noRole < added.length; // зарим мөрийн хүйс дутуу
-    say($('#import-msg'), `${added.length} мөр (${princes} ханхүү, ${added.length - princes} гүнж) хүснэгтэд нэмэгдлээ${newDepts.length ? `, ${newDepts.length} шинэ тэнхим жагсаалтад орлоо` : ''}. ${guessed
+    say($('#import-msg'), `${added.length} мөр (${princes} ханхүү, ${added.length - princes} гүнж) хүснэгтэд нэмэгдлээ${newDepts.length ? `, ${newDepts.length} шинэ харьяалал жагсаалтад орлоо` : ''}. ${guessed
       ? `${noRole} мөрийн хүйс тодорхойгүй тул «${ROLE_LABEL[$('#paste-role').value]}» болгосон — дээрх хүснэгтээс шалгана уу. ` : ''}Дээрх «Хадгалах» товчийг дарна уу.`, guessed);
     dirty();
   });
